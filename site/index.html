@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Forerunner</title>
+<meta name="description" content="Global swell period forecast">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Forerunner">
+<meta name="theme-color" content="#141d33">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0a3238;--panel:#0d3c43;--line:#2b636a;--ink:#f3f7f2;--soft:#a9cbca;--hot:#ff7759}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Familjen Grotesk",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;padding:0 14px;border-radius:22px;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:relative;flex:1;overflow:hidden}
+#globe{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}
+#globe:active{cursor:grabbing}
+header{position:absolute;inset:0 0 auto;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 14px;pointer-events:none}
+#stage>header{background:linear-gradient(var(--bg) 20%,#0000);padding-bottom:28px}
+#stage>header p{color:var(--ink);opacity:.85}
+#layers{pointer-events:auto}
+h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02em}
+header p{margin:3px 0 0;font-size:14px;color:var(--soft)}
+.solid{background:var(--ink);color:#0a3238;font-weight:600}
+#layers{display:inline-flex;margin-top:8px;background:var(--panel);border-radius:22px}
+#layers button{font-size:15px;padding:0 13px}
+#layers [aria-pressed=true]{background:var(--ink);color:#0a3238;font-weight:600}
+#marks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#marks>*{position:absolute;left:0;top:0;white-space:nowrap}
+.spot{pointer-events:none;width:44px;height:44px;margin:-22px;padding:0;font-size:14px;font-weight:500;text-align:left;text-shadow:0 1px 4px #06262b,0 0 2px #06262b}
+.spot::before{content:"";position:absolute;left:17px;top:17px;width:10px;height:10px;border-radius:50%;background:var(--ink);border:2px solid #06262b}
+.spot span{position:absolute;left:32px;top:12px;display:none}
+.spot.tag span{display:block}
+.spot[aria-pressed=true]{font-weight:700;z-index:2}
+.spot[aria-pressed=true]::before{left:14px;top:14px;width:16px;height:16px;background:var(--hot);border-color:var(--ink)}
+#zoom{position:absolute;right:12px;bottom:12px;display:grid;gap:8px}
+#zoom button{width:44px;padding:0;background:var(--panel);font-size:22px;line-height:1}
+#tools{position:absolute;left:12px;bottom:12px;display:flex;gap:8px}#tools button{background:var(--panel);font-size:15px}
+
+</style>
+<main id="stage">
+  <canvas id="globe" tabindex="0" role="application" aria-label="Globe of swell period. Drag or use the arrow keys to turn it, plus and minus to zoom."></canvas>
+  <div id="marks"></div>
+  <header>
+    <div><h1>Forerunner</h1><p id="note">Loading forecast</p>
+      <div id="layers" role="group" aria-label="Which swell to show"><button data-k="long">Longest</button><button data-k="s1">Swell 1</button><button data-k="s2">2</button><button data-k="s3">3</button></div></div>
+  </header>
+  <div id="tools"><button id="dir" aria-pressed="true">Direction on</button><button id="look"></button></div>
+  <div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
+</main>
+
+<style>
+#deck{background:var(--panel);padding:12px 16px max(14px,env(safe-area-inset-bottom,0px));display:grid;gap:12px}
+#place{display:grid;gap:6px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#place h2{margin:0;flex:1}
+#find{margin-block:-8px;display:flex;align-items:center;max-width:100%;padding:0;font-size:17px;font-weight:600;border-radius:8px;text-align:left}
+#name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#find::after{content:"";flex:none;width:8px;height:8px;margin:0 4px 4px 10px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#now{font-size:30px;line-height:1;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+#now small{font-size:15px;font-weight:500;letter-spacing:0;color:var(--soft)}
+#also{margin:0;font-size:14px;color:var(--soft);min-height:20px}
+#news{margin:0;font-size:15px;color:var(--soft);min-height:21px}
+#chart{display:block;width:100%;height:54px;cursor:pointer}
+.play{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center}
+#play{width:48px;height:48px;padding:0;border-radius:50%;background:var(--ink);color:#0a3238;display:grid;place-items:center}
+#play svg{width:20px;height:20px;fill:currentColor}
+.when{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+#clock{font-weight:600}
+#speed{min-height:32px;margin-block:-6px;padding:0 4px;font-size:15px;color:var(--soft)}
+:is(#time,#tall){appearance:none;-webkit-appearance:none;width:100%;height:32px;margin:0;background:none;cursor:pointer;display:block}
+:is(#time,#tall)::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
+:is(#time,#tall)::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+:is(#time,#tall)::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--ink);border:0}
+:is(#time,#tall)::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--ink);border:0}
+#key{padding-inline:4px}
+#lowtext{font-size:15px;font-weight:600}
+.filters{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#hbtn{font-size:15px;padding:0 0 0 12px;color:var(--soft);white-space:nowrap}
+#hbtn::after{content:"";display:inline-block;width:7px;height:7px;margin:0 3px 3px 8px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#hbtn[aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:-1px}
+#hbtn.on{color:var(--ink);font-weight:600}
+#hrow{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;font-size:15px;color:var(--soft);padding-bottom:4px}
+.bar{position:relative;height:36px}
+#scale{position:absolute;inset:11px 0;border-radius:7px;overflow:hidden}
+#dim{height:100%;width:0;background:var(--panel);opacity:.78}
+#low{appearance:none;-webkit-appearance:none;position:absolute;left:-13px;width:calc(100% + 26px);height:36px;margin:0;background:none;cursor:pointer}
+#low::-webkit-slider-runnable-track{background:none;height:36px}
+#low::-moz-range-track{background:none}
+#low::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:5px;border-radius:50%;background:#0000;border:5px solid var(--ink);box-shadow:0 0 0 2px var(--panel)}
+#low::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#0000;border:5px solid var(--ink);box-shadow:0 0 0 2px var(--panel)}
+#ticks{position:relative;height:18px;margin-top:3px;font-size:13px;color:var(--soft)}
+#src{margin:6px 0 0;font-size:13px;line-height:1.3;color:var(--soft)}
+#ticks span{position:absolute;transform:translateX(-50%)}
+@media(min-width:820px){#deck{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:36px;padding-inline:24px}#side{align-self:center}}
+@media(max-height:620px){#ticks,#src{display:none}}
+</style>
+<section id="deck" aria-label="Forecast">
+  <div id="place">
+    <div class="top"><h2><button id="find" aria-haspopup="dialog"><span id="name"></span></button></h2><div id="now"></div></div>
+    <p id="news"></p><p id="also"></p>
+    <svg id="chart" role="img" aria-label="Swell period over the forecast"></svg>
+  </div>
+  <div id="side">
+    <div class="play">
+      <button id="play" aria-label="Play forecast"></button>
+      <div>
+        <div class="when"><span id="clock"></span><button id="speed"></button></div>
+        <input id="time" type="range" min="0" max="384" step="0.25" value="0" aria-label="Forecast time">
+      </div>
+    </div>
+    <div id="key"><div class="filters"><label for="low" id="lowtext"></label><button id="hbtn" aria-expanded="false" aria-controls="hrow"></button></div><div id="hrow" hidden><label for="tall">Minimum height</label><input id="tall" type="range" min="0" max="6" step="0.5" value="0"></div><div class="bar"><div id="scale"><div id="dim"></div></div><input id="low" type="range" min="4" max="22" step="1" value="10"></div><div id="ticks"></div></div>
+    <p id="src">Made from NOAA's GFS wave forecast. Not affiliated with NOAA. Not for safety decisions.</p>
+  </div>
+</section>
+
+<style>
+dialog{border:0;border-radius:20px;padding:24px;width:min(420px,calc(100vw - 32px));background:var(--ink);color:#0a3238}
+dialog::backdrop{background:#041a1ecc}
+dialog h2{margin:0 0 6px;font-size:32px;line-height:1.05;letter-spacing:-.02em}
+dialog p{margin:0 0 16px}
+dialog label{display:flex;justify-content:space-between;align-items:center;gap:12px;border:2px solid #b8cfcc;border-radius:14px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
+dialog label:has(:checked){border-color:#0a3238;background:#dcebe6}
+dialog label:has(:focus-visible){outline:2px solid #0a3238;outline-offset:2px}
+dialog input{position:absolute;opacity:0}
+dialog b{font-size:20px;white-space:nowrap}
+dialog button{width:100%}
+dialog .go{background:var(--hot);color:#2a0d06;font-weight:700;margin-top:6px}
+dialog .fine{font-size:14px;margin:12px 0 4px;text-align:center}
+</style>
+<style>
+#finder{padding:20px 0 0;height:min(720px,calc(100dvh - 48px));overflow:hidden}
+#finder[open]{display:flex;flex-direction:column}
+#finder header{position:static;display:grid;grid-template-columns:1fr auto;gap:10px;padding:0 20px 12px;pointer-events:auto}
+#finder h2{font-size:26px;align-self:center;margin:0}
+#finder #shut{width:auto;padding:0 6px;font-weight:600}
+#finder input{position:static;opacity:1;grid-column:1/-1;width:100%;height:46px;padding:0 14px;font:inherit;font-size:16px;color:#0a3238;background:#fff;border:2px solid #b8cfcc;border-radius:12px}
+#list{overflow-y:auto;flex:1;padding:0 20px 20px;overscroll-behavior:contain}
+#list h3{margin:16px 0 2px;font-size:15px;color:#3f6467;font-weight:600}
+#list button{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:0;border-radius:6px;text-align:left;border-bottom:1px solid #d5e2dd;min-height:46px}
+#list b{font-size:17px}#list small{font-size:14px;color:#3f6467;min-width:42px;text-align:right}
+#list i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+</style>
+<dialog id="finder" aria-labelledby="ftitle">
+  <header><h2 id="ftitle">Surf spots</h2><button id="shut">Close</button><input id="q" type="search" placeholder="Search spots or regions" aria-label="Search spots or regions" autocomplete="off"></header>
+  <div id="list"></div>
+</dialog>
+
+<script>window.echarts={registerMap:(n,g)=>{window.WORLD=g}}</script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/js/world.js" charset="utf-8"></script>
+<script>
+{
+const $=id=>document.getElementById(id), RAD=Math.PI/180, KM=6371, FULL=384, GAP=6, FRAMES=65, STEP=3, GW=720, GH=320, WEEK=168;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+let SPOTS=[]; /* loaded from spots.json: add your own there */
+
+/* Period colours: cool short swell, hot long swell */
+const THEMES={
+ reef:{css:['#0a3238','#0d3c43','#2b636a','#a9cbca'],base:[.03,.21,.25],sky:[.022,.135,.155,.07,.27,.29],air:[.32,.62,.58],
+  ramp:[[4,'#0c4a55'],[8,'#12808a'],[10.5,'#35b5ad'],[12.5,'#a6dfc0'],[14,'#fbe39a'],[16,'#ff9f5a'],[18,'#f0503f'],[20,'#c22a6e'],[22,'#f2b3e0']]},
+ /* solid 2-second bands: each colour starts at its number */
+ steps:{step:true,css:['#17303a','#1d3b46','#3f626e','#b3c8ce'],base:[.06,.2,.3],sky:[.05,.13,.16,.12,.26,.31],air:[.4,.58,.64],
+  ramp:[[4,'#3a4fa8'],[6,'#2f7fd6'],[8,'#27b7d9'],[10,'#2fae68'],[12,'#a9d238'],[14,'#ffdd33'],[16,'#ff9020'],[18,'#e5332c'],[20,'#b3208f']]},
+ /* smooth, luminous, on a night-blue ground */
+ glow:{css:['#141d33','#1b2742','#3a4a70','#aebbd8'],base:[.05,.1,.2],sky:[.045,.07,.14,.11,.16,.29],air:[.36,.5,.85],
+  ramp:[[4,'#163a66'],[8,'#1f62ad'],[11,'#3f9bea'],[13,'#8b80f2'],[15,'#d463cf'],[17,'#ff6d80'],[19,'#ffac4c'],[22,'#fff0a6']]}};
+let look='reef',RAMP=THEMES.reef.ramp;
+const hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+function colour(t){
+  if(THEMES[look].step)return hex((RAMP.findLast(x=>t>=x[0])||RAMP[0])[1]);
+  if(t<=RAMP[0][0])return hex(RAMP[0][1]);
+  for(let i=1;i<RAMP.length;i++)if(t<=RAMP[i][0]){const [a,c]=RAMP[i-1],[b,d]=RAMP[i],f=(t-a)/(b-a),p=hex(c),q=hex(d);return p.map((v,k)=>Math.round(v+(q[k]-v)*f))}
+  return hex(RAMP.at(-1)[1]);
+}
+const pct=t=>(t-4)/18*100;
+const paintKey=()=>{$('scale').style.background='linear-gradient(90deg,'+RAMP.map(([t,c],i)=>c+' '+pct(t)+'%'+(THEMES[look].step?' '+pct(RAMP[i+1]?.[0]??22)+'%':'')).join()+')'};
+$('ticks').innerHTML=[6,10,14,18,21].map(t=>`<span style="left:${pct(t)}%">${t}s</span>`).join('');
+
+/* ---- Coastlines: decode the packed map, paint land masks ---- */
+function rings(){
+  if(!window.WORLD)return [];
+  const out=[],packed=WORLD.UTF8Encoding!==false&&typeof WORLD.features[0].geometry.coordinates[0]!=='object';
+  const dec=(s,o)=>{if(typeof s!=='string')return s;const r=[];let x=o[0],y=o[1];
+    for(let i=0;i<s.length-1;i+=2){let a=s.charCodeAt(i)-64,b=s.charCodeAt(i+1)-64;x+=(a>>1)^-(a&1);y+=(b>>1)^-(b&1);r.push([x/1024,y/1024])}return r};
+  for(const f of WORLD.features){const g=f.geometry,e=g.encodeOffsets;
+    if(g.type==='Polygon')g.coordinates.forEach((r,i)=>r&&out.push(dec(r,e?.[i])));
+    else g.coordinates.forEach((p,i)=>p.forEach((r,j)=>r&&out.push(dec(r,e?.[i]?.[j]))));}
+  return out.filter(r=>r&&r.length>2);
+}
+const LAND=rings();
+if(!LAND.length)$('note').textContent='Coastlines did not load';
+function paint(w,h,minArea){
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d',{willReadFrequently:!!minArea});x.fillStyle='#000';x.fillRect(0,0,w,h);x.fillStyle=x.strokeStyle='#fff';x.lineWidth=.7;
+  for(const r of LAND){
+    if(minArea){let a=0;for(let i=0,j=r.length-1;i<r.length;j=i++)a+=r[j][0]*r[i][1]-r[i][0]*r[j][1];if(Math.abs(a/2)<minArea)continue}
+    x.beginPath();for(const [lo,la] of r)x.lineTo((lo+180)/360*w,(90-la)/180*h);x.closePath();x.fill();x.stroke();
+  }
+  return c;
+}
+const fine=paint(2048,1024,0),fineData=fine.getContext('2d').getImageData(0,0,2048,1024).data;
+const wrap=l=>((l+180)%360+360)%360-180;
+const at=(d,w,h,lat,lon)=>d[4*(Math.min(h-1,Math.max(0,(90-lat)/180*h|0))*w+Math.min(w-1,(wrap(lon)+180)/360*w|0))]>127;
+
+/* ---- The forecast ----
+   build_forecast.py writes one small file per layer every 6 hours of forecast, plus exact 3-hourly readings for each spot.
+   A map cell is half a degree: byte 0 = period x10 (0 = no swell), byte 1 = height x20, byte 2 = direction it comes from /360*256.
+   Between frames, swell is carried along at its real speed: energy of period T moves at gT/4pi, or 2.81*T km/h. */
+const CG=2.81;let info=null,table=[],layer='long',cur=[]; /* cur[k] is frame k of the chosen layer, once loaded */
+function cell(x,y){x=(x%GW+GW)%GW;return y<0||y>=GH?-1:4*(y*GW+x)}
+function look1(D,lat,lon){
+  const fx=(wrap(lon)+180)*2-.5,fy=(80-lat)*2-.5,x=Math.floor(fx),y=Math.floor(fy),a=fx-x,b=fy-y;let w=0,T=0,H=0,X=0,Y=0;
+  for(let j=0;j<2;j++)for(let i=0;i<2;i++){const c=cell(x+i,y+j),v=(i?a:1-a)*(j?b:1-b);if(c<0||!D[c])continue;
+    w+=v;T+=v*D[c]/10;H+=v*D[c+1]/20;const d=D[c+2]/256*2*Math.PI;X-=v*Math.sin(d);Y-=v*Math.cos(d)}
+  return w>.02?{T:T/w,H:H/w,x:X/w,y:Y/w,w}:null;
+}
+function carried(D,lat,lon,h){
+  const a=look1(D,lat,lon);if(!a)return null;const d=h*CG*a.T/111.2;
+  return look1(D,lat-a.y*d,lon-a.x*d/Math.max(.2,Math.cos(lat*RAD)))||a;
+}
+const frameAt=t=>Math.min(FRAMES-2,Math.floor(t/GAP));
+function sample(lat,lon,t){
+  const k=frameAt(t),f=t/GAP-k;if(!cur[k]||!cur[k+1])return null;
+  const A=carried(cur[k],lat,lon,f*GAP),B=carried(cur[k+1],lat,lon,(f-1)*GAP);
+  const u=smooth(.25,.75,f),p=A?(1-u)*A.w:0,q=B?u*B.w:0,w=p+q;if(w<.02)return null;
+  const m=n=>((A?A[n]*p:0)+(B?B[n]*q:0))/w,x=m('x'),y=m('y');
+  return{T:m('T'),H:m('H'),x,y,from:(Math.atan2(-x,-y)/RAD+360)%360};
+}
+/* Load what is needed now first, then the rest of the forecast in order */
+let active=0,round=0;const asked=new Set();
+async function fetchFrame(k,mine){
+  asked.add(k);active++;
+  try{
+    const res=await fetch(`data/${info.folder}/${layer}/${k}.bin`);if(!res.ok)throw Error(res.status);
+    const raw=new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    if(mine!==round)return;
+    const n=GW*GH,out=new Uint8Array(n*4);
+    for(let p=0;p<3;p++)for(let y=0;y<GH;y++){let v=0;for(let x=0;x<GW;x++){const i=y*GW+x;v=v+raw[p*n+i]&255;out[i*4+p]=v}}
+    cur[k]=out;fails=0;drawn=-1;if(st.spot===pin&&(++pinWait%8===0||cur.filter(Boolean).length===FRAMES))pick(pin);
+  }catch(e){
+    if(mine!==round)return;console.error('frame',k,e);
+    if(++fails===3)checkRun(true);setTimeout(()=>mine===round&&asked.delete(k),4000);
+  }finally{active--;pump()}
+}
+let fails=0,pinWait=0;
+function pump(){
+  if(!info||fails>8)return;const k0=frameAt(st.t);
+  const want=st.spot===pin?FRAMES:Math.min(FRAMES,10); /* two and a half days ahead, to save mobile data */
+  for(let i=0;i<want&&active<4;i++){const k=(k0+i)%FRAMES;if(!cur[k]&&!asked.has(k))fetchFrame(k,round)}
+}
+/* The site moves to a new forecast folder a few times a day, so an app left open needs to notice */
+async function checkRun(broken){
+  try{const n=await(await fetch('data/latest.json',{cache:'no-store'})).json();
+    if(n.folder!==info?.folder){location.reload();return}}catch{}
+  if(broken)$('note').textContent='Connection trouble. Trying again';
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&info)checkRun()});
+const smooth=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+
+/* ---- WebGL ---- */
+const cv=$('globe'),gl=cv.getContext('webgl2',{antialias:false,alpha:false});
+const VS=`#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
+const HEAD=`#version 300 es
+precision highp float;precision highp int;
+#define PI 3.14159265
+out vec4 o;
+`;
+/* pass 1: the swell field right now, on a flat map */
+const FIELD=HEAD+`uniform highp sampler2D now,next;uniform float t;
+vec4 cell(int k,ivec2 c){c.x=(c.x+${GW})%${GW};if(c.y<0||c.y>=${GH})return vec4(0);
+ vec3 v=(k==0?texelFetch(now,c,0):texelFetch(next,c,0)).rgb*255.;if(v.r<.5)return vec4(0);
+ float d=v.b/256.*2.*PI;return vec4(v.r/10.,v.g/20.,-sin(d),-cos(d));}
+/* period, height, heading; weight comes back separately */
+vec4 look1(int k,vec2 ll,out float w){vec2 g=vec2((ll.x+180.)*2.-.5,(80.-ll.y)*2.-.5),b=floor(g),f=g-b;vec4 s=vec4(0);w=0.;
+ float t0=cell(k,ivec2(floor(g+.5))).x; /* never average two different swells */
+ for(int j=0;j<2;j++)for(int i=0;i<2;i++){vec4 c=cell(k,ivec2(b)+ivec2(i,j));float v=(i==1?f.x:1.-f.x)*(j==1?f.y:1.-f.y);if(c.x>0.&&(t0==0.||abs(c.x-t0)<2.)){s+=c*v;w+=v;}}
+ return w>.02?s/w:vec4(0);}
+vec4 carried(int k,vec2 p,float h,out float w){vec4 a=look1(k,p,w);if(w<.02)return a;
+ float d=h*${CG}*a.x/111.2,w2;vec4 b=look1(k,p-vec2(a.z/max(.2,cos(p.y/180.*PI)),a.w)*d,w2);if(w2<.02)return a;w=w2;return b;}
+void main(){
+ vec2 p=vec2(gl_FragCoord.x/1440.*360.-180.,90.-gl_FragCoord.y/720.*180.);
+ float f=t,wa,wb;
+ vec4 A=carried(0,p,f*${GAP}.,wa),B=carried(1,p,(f-1.)*${GAP}.,wb);
+ float u=smoothstep(.25,.75,f),a=(1.-u)*wa,b=u*wb,w=a+b;if(a>0.&&b>0.&&abs(A.x-B.x)>2.){if(a>b)b=0.;else a=0.;}float ab=a+b;vec4 v=w>.02&&ab>0.?(A*a+B*b)/ab:vec4(0);
+ o=vec4(v.x/25.,min(1.,v.y/12.),min(1.,w),1);
+}`;
+/* pass 2: the globe */
+const GLOBE=HEAD+`uniform sampler2D field,land,ramp;uniform vec2 mid,view;uniform float R,low,tall;uniform vec3 base,sky0,sky1,air;
+float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){
+ vec2 q=(gl_FragCoord.xy-mid)/R;float r=length(q);
+ vec3 sky=mix(sky0,sky1,exp(-max(0.,r-1.)*2.2));
+ sky+=air*exp(-max(0.,r-1.)*22.)*.5*(.65+.35*dot(q/max(r,.01),vec2(-.6,.8)));
+ sky+=(hash(gl_FragCoord.xy)-.5)/200.;
+ if(r>=1.){o=vec4(sky,1);return;}
+ float z=sqrt(1.-r*r),sl=sin(view.y),cl=cos(view.y);
+ float sy=q.y*cl+z*sl,cz=z*cl-q.y*sl;
+ vec2 p=vec2(view.x+atan(q.x,cz),asin(clamp(sy,-1.,1.)));
+ vec2 uv=vec2(fract(p.x/(2.*PI)+.5),.5-p.y/PI);
+ /* soft five-tap read so half-degree cells do not show when zoomed in */
+ vec2 e=vec2(.6/1440.,.6/720.);vec3 c=vec3(0);
+ for(int i=0;i<5;i++){vec2 d=i==0?vec2(0):i==1?e:i==2?-e:i==3?vec2(e.x,-e.y):vec2(-e.x,e.y);
+  vec4 f=texelFetch(field,ivec2(mod((uv+d)*vec2(1440,720),vec2(1440,720))),0);float T=f.r*25.,H=f.g*12.;
+  vec3 k=mix(base,texture(ramp,vec2((T-4.)/18.,.5)).rgb,.3+.7*smoothstep(.3,2.2,H))*(.84+.3*smoothstep(1.,7.,H));
+  c+=mix(base*.9,k,smoothstep(.35,.8,f.b)*smoothstep(low-.5,low+.1,T)*smoothstep(tall-.2,tall+.05,H+.01))*(i==0?.32:.17);}
+ float lod=log2(max(1.,2048./(2.*PI*R*max(z,.3))));
+ float L=textureLod(land,uv,lod).r,near=textureLod(land,uv,4.5).r;
+ L=smoothstep(.35,.65,L);
+ vec3 earth=mix(vec3(.115,.165,.165),vec3(.2,.245,.23),near);
+ c=mix(c,earth,L);
+ float light=.66+.46*clamp(dot(vec3(q,z),normalize(vec3(-.45,.55,.8))),0.,1.);
+ c*=light;c+=air*.7*pow(1.-z,3.)*.55;
+ o=vec4(mix(c,sky,smoothstep(1.-1.6/R,1.,r)),1);
+}`;
+/* pass 3: direction. Thin streaks glide the way the swell is heading: bright head, fading tail */
+const CREST=`#version 300 es
+precision highp float;
+layout(location=0) in vec4 a;layout(location=1) in vec4 b; /* x, y, heading x, heading y | length, alpha */
+uniform vec2 size;uniform float dpr;out vec2 v;out float w;
+void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.,n=a.zw,m=vec2(-n.y,n.x);
+ vec2 p=(a.xy+n*(c.x*.5-.5)*b.x+m*c.y*2.2)*dpr;v=c;w=b.y;gl_Position=vec4(p/size*2.-1.,0,1);}`;
+const CRESTF=`#version 300 es
+precision highp float;in vec2 v;in float w;out vec4 o;
+void main(){float x=v.x*.5+.5;float a=w*x*x*smoothstep(1.,.93,x)*smoothstep(1.,.15,abs(v.y)/(.35+.65*x));o=vec4(vec3(1.,.99,.96)*a,a);}`;
+let pair=[],held2=[null,null],fieldTex,ready=false,U={},fbo;const FW=1440,FH=720;let crestVAO,crestBuf;
+function prog(fs,vs=VS){const p=gl.createProgram();for(const [k,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(k);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)&&!gl.isContextLost())throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
+  gl.linkProgram(p);return new Proxy({p},{get:(o,k)=>k in o?o[k]:o[k]=gl.getUniformLocation(p,k)})}
+function tex(unit,wx,filter,fill){const x=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,x);fill();
+  const P=(a,b)=>gl.texParameteri(gl.TEXTURE_2D,a,b);P(gl.TEXTURE_WRAP_S,wx);P(gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);P(gl.TEXTURE_MAG_FILTER,gl.LINEAR);P(gl.TEXTURE_MIN_FILTER,filter);return x}
+function setup(){
+  U.f=prog(FIELD);U.g=prog(GLOBE);U.c=prog(CRESTF,CREST);
+  crestVAO=gl.createVertexArray();gl.bindVertexArray(crestVAO);crestBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crestBuf);
+  for(const i of [0,1]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,i*16);gl.vertexAttribDivisor(i,1)}
+  U.v=gl.createVertexArray();gl.bindVertexArray(U.v);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+  for(const [i,u] of [[0,0],[1,4]])pair[i]=tex(u,gl.CLAMP_TO_EDGE,gl.NEAREST,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,GW,GH,0,gl.RGBA,gl.UNSIGNED_BYTE,null));
+  held2=[null,null];
+  const ft=fieldTex=tex(1,gl.REPEAT,gl.LINEAR,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,FW,FH,0,gl.RGBA,gl.UNSIGNED_BYTE,null));
+  const sharp=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE));
+  tex(2,gl.REPEAT,gl.LINEAR_MIPMAP_LINEAR,()=>{gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,paint(sharp,sharp/2,0));gl.generateMipmap(gl.TEXTURE_2D)});
+  tex(3,gl.CLAMP_TO_EDGE,gl.LINEAR,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,512,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null));
+  fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,ft,0);
+  gl.useProgram(U.f.p);gl.uniform1i(U.f.now,0);gl.uniform1i(U.f.next,4);
+  gl.useProgram(U.g.p);gl.uniform1i(U.g.field,1);gl.uniform1i(U.g.land,2);gl.uniform1i(U.g.ramp,3);
+  drawn=-1;ready=true;tint();
+}
+function tint(){
+  if(!ready)return;const h=THEMES[look],rp=new Uint8Array(512*4);for(let i=0;i<512;i++)rp.set([...colour(4+(i+.5)/512*18),255],i*4);
+  gl.activeTexture(gl.TEXTURE3);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,1,gl.RGBA,gl.UNSIGNED_BYTE,rp);
+  gl.useProgram(U.g.p);gl.uniform3fv(U.g.base,h.base);gl.uniform3fv(U.g.sky0,h.sky.slice(0,3));gl.uniform3fv(U.g.sky1,h.sky.slice(3));gl.uniform3fv(U.g.air,h.air);
+}
+function setLook(k){
+  if(!THEMES[k])k='reef';look=k;RAMP=THEMES[k].ramp;
+  ['--bg','--panel','--line','--soft'].forEach((v,i)=>document.documentElement.style.setProperty(v,THEMES[k].css[i]));
+  $('look').textContent={reef:'Reef',steps:'Stepped',glow:'Glow'}[k];
+  try{localStorage.setItem('look',k)}catch{}
+  paintKey();tint();chart();
+}
+
+/* ---- State ---- */
+let start=new Date(),nowH=0;
+const RATE=3.75; /* forecast hours per second at 1x */
+const st={t:0,speed:1,lon:-28,lat:36,zoom:1,low:10,tall:0,dir:true,play:!calm,spot:null};
+let busy=[],W=1,Hh=1,R=1,dpr=1,drawn=-1,vx=calm?0:-.02,vy=0,held=false,touched=false,fade=0,tallNow=-1,last=0;
+function layout(){const b=$('stage').getBoundingClientRect();W=b.width;Hh=b.height;dpr=Math.min(2,devicePixelRatio||1);cv.width=W*dpr;cv.height=Hh*dpr;
+  busy=['note','layers','tools','zoom'].map(i=>{const r=$(i).getBoundingClientRect();return[r.left-b.left-6,r.top-b.top-6,r.right-b.left+6,r.bottom-b.top+6]});chart()}
+const radius=()=>Math.min(W*.47,Hh*.42)*st.zoom, midY=()=>Hh*.55;
+function project(lat,lon){const p=lat*RAD,l=(lon-st.lon)*RAD,v=st.lat*RAD;
+  return{x:W/2+R*Math.cos(p)*Math.sin(l),y:midY()-R*(Math.sin(p)*Math.cos(v)-Math.cos(p)*Math.sin(v)*Math.cos(l)),z:Math.sin(p)*Math.sin(v)+Math.cos(p)*Math.cos(v)*Math.cos(l)}}
+function unproject(x,y){const a=(x-W/2)/R,b=(midY()-y)/R,r=a*a+b*b;if(r>=1)return;const z=Math.sqrt(1-r),v=st.lat*RAD;
+  return{lat:Math.asin(b*Math.cos(v)+z*Math.sin(v))/RAD,lon:wrap(st.lon+Math.atan2(a,z*Math.cos(v)-b*Math.sin(v))/RAD)}}
+
+/* ---- Markers ---- */
+const marks=$('marks');
+function addMarks(){for(const s of SPOTS){const b=s.el=document.createElement('button');b.className='spot';b.setAttribute('aria-label',s.name);b.innerHTML='<span></span>';b.firstChild.textContent=s.name;b.tabIndex=-1;b.style.visibility='hidden';marks.append(b)}
+  ORDER=[...SPOTS].sort((a,b)=>!!b.top-!!a.top)}
+const pin={name:'',el:document.createElement('div')};pin.el.className='spot';pin.el.innerHTML='<span></span>';pin.el.hidden=true;marks.append(pin.el);
+function place(el,lat,lon,show){const p=project(lat,lon),v=show&&p.z>.12&&p.x>-20&&p.x<W+20;el.style.visibility=v?'visible':'hidden';if(v)el.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`}
+/* Show as many spots as fit: selected first, then famous ones, then the rest once zoomed in */
+let ORDER=[],sift=0;
+function declutter(){
+  const dots=[],tags=[],names=W>680||st.zoom>1.5;
+  for(const s of [st.spot,...ORDER]){if(s===pin||dots.includes(s))continue;
+    const p=project(s.lat,s.lon),me=s===st.spot;
+    s.on=p.z>.15&&p.x>-10&&p.x<W+10&&p.y>-10&&p.y<Hh+10&&(me||s.top||st.zoom>=1.7)&&(me||!dots.some(d=>Math.hypot(d.px-p.x,d.py-p.y)<20))&&!busy.some(b=>p.x>b[0]&&p.x<b[2]&&p.y>b[1]&&p.y<b[3]);
+    if(s.on){s.px=p.x;s.py=p.y;dots.push(s)}}
+  for(const s of dots){const me=s===st.spot,b=[s.px+8,s.py-9,s.px+16+s.name.length*8,s.py+9],hit=a=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+    s.tag=me||names&&!tags.some(hit)&&!busy.some(hit)&&!dots.some(d=>d!==s&&hit([d.px-7,d.py-7,d.px+7,d.py+7]));
+    if(s.tag)tags.push(b);s.el.classList.toggle('tag',s.tag)}
+}
+function moveMarks(){
+  if(sift++%8===0)declutter();
+  for(const s of SPOTS)if(s.on||s.was){place(s.el,s.lat,s.lon,s.on);s.was=s.on}
+  if(!pin.el.hidden)place(pin.el,pin.lat,pin.lon,true);
+}
+
+/* ---- Forecast panel ---- */
+const date=h=>new Date(start.getTime()+h*36e5);
+const day=new Intl.DateTimeFormat(undefined,{weekday:'short',day:'numeric',month:'short'}),hour=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
+const say=h=>{const d=date(Math.round(h));return day.format(d)+', '+hour.format(d)};
+const WIND=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+let series=[];
+/* Spot readings come straight from NOAA's numbers, every 3 hours: [swell 1, 2, 3], each [period x10, height x10, direction, ...] */
+function swellsAt(s,h){
+  const t=table[SPOTS.indexOf(s)],i=Math.min(FULL/STEP,Math.max(0,Math.round(h/STEP)))*3;
+  return t?t.map((a,n)=>({n:n+1,T:a[i]/10,H:a[i+1]/10,from:a[i+2]})).filter(x=>x.T>0):[];
+}
+function spotAt(s,h){
+  if(s===pin)return sample(s.lat,s.lon,h);
+  const all=swellsAt(s,h);if(layer!=='long')return all.find(x=>'s'+x.n===layer)||null;
+  return all.filter(x=>x.H>=.5).sort((a,b)=>b.T-a.T)[0]||null;
+}
+function pick(s){
+  for(const x of [...SPOTS,pin])x.el.setAttribute('aria-pressed',x===s);
+  pin.el.hidden=s!==pin;st.spot=s;if(s!==pin)try{localStorage.setItem('spot',s.name)}catch{}
+  $('name').textContent=s.name;
+  series=[];for(let h=0;h<=FULL;h+=STEP)series.push({h,T:0,H:0,...spotAt(s,h)});
+  news();chart();readout();
+}
+function news(){
+  const peak=(a,b)=>series.filter(x=>x.h>=a&&x.h<=b&&x.H>Math.max(.7,st.tall)&&x.T>=13).sort((x,y)=>y.T-x.T)[0];
+  const p=peak(nowH,FULL);
+  $('news').textContent=p?`Longest ahead: ${p.T.toFixed(0)}s, ${say(p.h)}${p.h-nowH>WEEK?' (early outlook)':''}`:'No long-period swell in this forecast';
+}
+function chart(){
+  const el=$('chart'),w=el.clientWidth,h=54;if(!w||!series.length)return;
+  const bw=w/series.length;
+  el.innerHTML=series.map((x,i)=>{const H=x.T?Math.max(5,(x.T-4)/18*h):3;
+    return `<rect x="${(i*bw).toFixed(1)}" y="${(h-H).toFixed(1)}" width="${Math.max(1,bw-(bw>4?.8:.4)).toFixed(1)}" height="${H.toFixed(1)}" opacity="${(st.low>4&&x.T<st.low||x.H<st.tall?.3:1)*(x.h-nowH>WEEK?.55:1)}" fill="${x.T?`rgb(${colour(x.T)})`:'var(--line)'}"/>`}).join('')
+   +(nowH+WEEK<FULL-60?`<text x="${w*(nowH+WEEK)/FULL+6}" y="13" fill="#f3f7f2" stroke="var(--panel)" stroke-width="4" paint-order="stroke" font-size="13">Early outlook</text>`:'')
+   +`<rect id="head" y="0" width="2" height="${h}" fill="#f3f7f2"/>`;head();
+}
+function head(){$('head')?.setAttribute('x',($('chart').clientWidth-2)*st.t/FULL)}
+function readout(){
+  const x=spotAt(st.spot,st.t);
+  $('now').innerHTML=!x?'<small>No clear swell now</small>':`${x.T.toFixed(0)}s <small>${x.H.toFixed(1)}m from ${WIND[Math.round(x.from/22.5)%16]}</small>`;
+  const rest=st.spot===pin?[]:swellsAt(st.spot,st.t).filter(y=>x?y.n!==x.n:true);
+  $('also').textContent=rest.length?'Also '+rest.map(y=>`${y.T.toFixed(0)}s ${y.H.toFixed(1)}m ${WIND[Math.round(y.from/22.5)%16]}`).join(', '):'';
+  $('clock').textContent=say(st.t);$('time').value=st.t;$('time').setAttribute('aria-valuetext',say(st.t));head();
+}
+$('chart').onclick=e=>{const h=e.offsetX/$('chart').clientWidth*FULL;st.t=Math.min(FULL,h);setPlay(false);readout()};
+
+/* ---- Controls ---- */
+function setPlay(v){st.play=v;$('play').setAttribute('aria-label',v?'Pause forecast':'Play forecast');$('play').innerHTML=v?'<svg viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg>':'<svg viewBox="0 0 20 20"><path d="M5 2l13 8-13 8z"/></svg>'}
+$('play').onclick=()=>{if(!st.play&&st.t>=FULL-.5)st.t=nowH;setPlay(!st.play)};
+$('time').oninput=e=>{st.t=+e.target.value;setPlay(false);readout()};
+function setLow(v){st.low=v=Math.min(20,Math.max(4,v));$('low').value=v;$('low').setAttribute('aria-valuetext',v<=4?'All swell':v+' seconds and longer');
+  $('lowtext').textContent=v<=4?'Showing all swell':`Showing ${v}s and longer`;$('dim').style.width=pct(v)+'%';
+  try{localStorage.setItem('minPeriod',v)}catch{}chart()}
+$('low').oninput=e=>setLow(+e.target.value);
+function setTall(v){st.tall=v=Math.min(6,Math.max(0,v||0));$('tall').value=v;const w=v?`Over ${v}m`:'Any height';$('hbtn').textContent=w;$('hbtn').classList.toggle('on',v>0);$('tall').setAttribute('aria-valuetext',w);
+  try{localStorage.setItem('minHeight',v)}catch{}if(series.length)news();chart()}
+$('tall').oninput=e=>setTall(+e.target.value);
+$('hbtn').onclick=()=>{const o=$('hrow').hidden;$('hrow').hidden=!o;$('hbtn').setAttribute('aria-expanded',o)};
+function setDir(v){st.dir=v;$('dir').setAttribute('aria-pressed',v);$('dir').textContent=v?'Direction on':'Direction off'}
+$('dir').onclick=()=>setDir(!st.dir);
+const zoomTo=z=>{st.zoom=Math.min(7,Math.max(.8,z));touched=true};
+$('in').onclick=()=>zoomTo(st.zoom*1.5);$('out').onclick=()=>zoomTo(st.zoom/1.5);
+$('look').setAttribute('aria-label','Change colour style');
+$('look').onclick=()=>{const all=['glow','steps','reef'];setLook(all[(all.indexOf(look)+1)%3])};
+/* Which swell the map and chart show. "Longest" takes the longest-period of the three at each point */
+function setLayer(k){
+  if(!['long','s1','s2','s3'].includes(k))k='long';layer=k;round++;cur=[];asked.clear();fails=0;held2=[null,null];
+  for(const b of $('layers').children)b.setAttribute('aria-pressed',b.dataset.k===k);
+  try{localStorage.setItem('layer',k)}catch{}
+  pump();if(st.spot)pick(st.spot);
+}
+$('layers').onclick=e=>{const k=e.target.dataset.k;if(k&&k!==layer)setLayer(k)};
+function setSpeed(v){st.speed=v===2?2:1;$('speed').textContent=st.speed+'x speed';try{localStorage.setItem('speed',st.speed)}catch{}}
+$('speed').onclick=()=>setSpeed(3-st.speed);
+/* List of spots, with the reading at the time shown on the globe */
+const finder=$('finder'),plain=x=>x.normalize('NFD').replace(/[\u0300-\u036f']/g,'').toLowerCase();let rows=[];
+function drawList(){
+  const q=plain($('q').value.trim()),row=x=>`<button data-i="${x.i}"><span>${x.s.name}</span><b>${x.v?`<i style="background:rgb(${colour(x.v.T)})"></i>${x.v.T.toFixed(0)}s`:'–'}</b><small>${x.v?x.v.H.toFixed(1)+'m':''}</small></button>`;
+  let h='';
+  if(!q)h='<h3>Longest swell at this time</h3>'+rows.filter(x=>x.v&&x.v.H>=.7).sort((a,b)=>b.v.T-a.v.T).slice(0,5).map(row).join('');
+  const hit=rows.filter(x=>!q||plain(x.s.name+' '+x.s.area).includes(q));let area='';
+  for(const x of hit){if(x.s.area!==area){area=x.s.area;h+=`<h3>${area}</h3>`}h+=row(x)}
+  $('list').innerHTML=h||'<p style="margin-top:16px">No spots match. You can also tap any sea on the globe.</p>';$('list').scrollTop=0;
+}
+$('find').onclick=()=>{setPlay(false);rows=SPOTS.map((s,i)=>({s,i,v:spotAt(s,st.t)}));$('q').value='';$('ftitle').textContent=SPOTS.length+' surf spots';drawList();finder.showModal();$('shut').focus()};
+$('q').oninput=drawList;$('shut').onclick=()=>finder.close();finder.onclick=e=>{if(e.target===finder)finder.close()};
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=SPOTS[b.dataset.i];finder.close();pick(s);touched=true;vx=vy=0;fly=calm?null:s;if(calm){st.lat=s.lat;st.lon=s.lon}};
+let fly=null;
+
+/* Drag, flick, pinch, tap */
+const pts=new Map();let moved=0,gap=0;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.offsetX,e.offsetY]);held=touched=true;vx=vy=0;fly=null;if(pts.size===1)moved=0;gap=0};
+cv.onpointermove=e=>{const a=pts.get(e.pointerId);if(!a)return;const dx=e.offsetX-a[0],dy=e.offsetY-a[1];a[0]=e.offsetX;a[1]=e.offsetY;moved+=Math.hypot(dx,dy);
+  if(pts.size===2){const [p,q]=[...pts.values()],g=Math.hypot(p[0]-q[0],p[1]-q[1]);if(gap)zoomTo(st.zoom*g/gap);gap=g;moved=99}
+  const k=1/R/RAD/pts.size;turn(-dx*k/Math.max(.4,Math.cos(st.lat*RAD)),dy*k);vx=vx*.6-dx*k*.4;vy=vy*.6+dy*k*.4};
+const turn=(a,b)=>{st.lon=wrap(st.lon+a);st.lat=Math.min(80,Math.max(-80,st.lat+b))};
+cv.onpointerup=e=>{pts.delete(e.pointerId);gap=0;held=pts.size>0;if(calm)vx=vy=0;if(moved<8&&!held){vx=vy=0;const g=unproject(e.offsetX,e.offsetY);
+  let hit=null,near=24;for(const s of SPOTS)if(s.on){const d=Math.hypot(s.px-e.offsetX,s.py-e.offsetY);if(d<near){near=d;hit=s}}
+  if(hit)return pick(hit);
+  if(!g)return;if(at(fineData,2048,1024,g.lat,g.lon)){$('news').textContent='That is land. Tap the sea to read its swell.';return}
+  Object.assign(pin,g,{name:`${Math.abs(g.lat).toFixed(1)}°${g.lat<0?'S':'N'}, ${Math.abs(g.lon).toFixed(1)}°${g.lon<0?'W':'E'}`});pin.el.firstChild.textContent='Here';pin.el.classList.add('tag');pick(pin)}};
+cv.onpointercancel=e=>{pts.delete(e.pointerId);held=pts.size>0;gap=0};
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomTo(st.zoom*Math.exp(-e.deltaY*.0015))},{passive:false});
+cv.onkeydown=e=>{const k={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,6],ArrowDown:[0,-6]}[e.key];touched=true;if(k)turn(...k);else if('+='.includes(e.key))zoomTo(st.zoom*1.3);else if(e.key==='-')zoomTo(st.zoom/1.3);else return;vx=vy=0;e.preventDefault()};
+
+/* ---- Frame ---- */
+let tick=0,tick2=0;
+function render(clock){
+  R=radius();
+  if(!ready)return;
+  const k=frameAt(st.t);
+  if(drawn!==st.t&&cur[k]&&cur[k+1]){drawn=st.t;
+    [cur[k],cur[k+1]].forEach((D,i)=>{if(held2[i]===D)return;held2[i]=D;gl.activeTexture(gl.TEXTURE0+i*4);gl.bindTexture(gl.TEXTURE_2D,pair[i]);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,GW,GH,gl.RGBA,gl.UNSIGNED_BYTE,D)});
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,FW,FH);gl.useProgram(U.f.p);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);
+    gl.uniform1f(U.f.t,st.t/GAP-k);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindTexture(gl.TEXTURE_2D,fieldTex)}
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.useProgram(U.g.p);
+  fade+=((st.low<=4?0:st.low)-fade)*(calm?1:.2);
+  gl.uniform1f(U.g.low,fade);tallNow+=((st.tall||-1)-tallNow)*(calm?1:.2);gl.uniform1f(U.g.tall,tallNow);gl.uniform1f(U.g.R,R*dpr);
+  gl.uniform2f(U.g.mid,cv.width/2,cv.height-midY()*dpr);gl.uniform2f(U.g.view,st.lon*RAD,st.lat*RAD);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  const n=ride(clock);if(!n)return;
+  gl.useProgram(U.c.p);gl.bindVertexArray(crestVAO);gl.bindBuffer(gl.ARRAY_BUFFER,crestBuf);gl.bufferData(gl.ARRAY_BUFFER,crests.subarray(0,n*8),gl.DYNAMIC_DRAW);
+  gl.uniform2f(U.c.size,cv.width,cv.height);gl.uniform1f(U.c.dpr,dpr);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);gl.disable(gl.BLEND);gl.bindVertexArray(U.v);
+}
+/* Streaks are spread evenly: the screen is split into tiles and each tile keeps one alive */
+const MAXC=700,crests=new Float32Array(MAXC*8),riders=Array.from({length:MAXC},()=>({age:9,life:0}));let lastRide=0;
+function ride(clock){
+  const dt=Math.min(.05,clock-lastRide);lastRide=clock;let n=0;if(!st.dir)return 0;
+  const tile=Math.max(30,Math.sqrt(W*Hh/MAXC)),cols=Math.ceil(W/tile),want=Math.min(MAXC,cols*Math.ceil(Hh/tile)),carry=st.play?RATE*st.speed*CG/KM/RAD:0;
+  for(let i=0;i<want;i++){const c=riders[i];
+    c.age+=dt;
+    if(c.age>c.life){const first=!c.life,g=unproject((i%cols+Math.random())*tile,((i/cols|0)+Math.random())*tile);c.life=2.6+Math.random()*1.6;c.age=first?Math.random()*c.life:0;
+      if(!g||at(fineData,2048,1024,g.lat,g.lon)){c.v=null;c.life=.4;c.age=0;continue}
+      c.lat=g.lat;c.lon=g.lon;c.v=sample(g.lat,g.lon,st.t);c.n=i}
+    if(!c.v)continue;
+    if(++c.n%10===0){const v=sample(c.lat,c.lon,st.t);if(!v||v.x*c.v.x+v.y*c.v.y<.6){c.life=Math.min(c.life,c.age+.3);continue}c.v=v}
+    const v=c.v,sp=calm?0:dt*v.T*(carry+.6/(R*RAD));
+    c.lat=Math.max(-79,Math.min(79,c.lat+v.y*sp));c.lon=wrap(c.lon+v.x*sp/Math.max(.2,Math.cos(c.lat*RAD)));
+    if(st.low>4&&v.T<st.low||v.H<Math.max(.4,st.tall))continue;
+    const p=project(c.lat,c.lon);if(p.z<.2)continue;
+    const q=project(c.lat+v.y*.4,c.lon+v.x*.4/Math.max(.2,Math.cos(c.lat*RAD)));let dx=q.x-p.x,dy=p.y-q.y;const d=Math.hypot(dx,dy)||1,sq=Math.min(1,d/(.4*RAD*R));
+    if(at(fineData,2048,1024,c.lat,c.lon))continue;
+    const al=Math.sin(Math.PI*Math.min(1,c.age/c.life))*(.45+.35*smooth(.5,4,v.H))*smooth(.2,.5,p.z);
+    crests.set([p.x,Hh-p.y,dx/d,dy/d,(7+v.T*1.15)*(.4+.6*sq),al,0,0],n++*8);
+  }
+  return n;
+}
+function frame(ms){
+  const dt=Math.min(.05,(ms-last)/1000||0);last=ms;
+  if(st.play){let n=st.t+dt*RATE*st.speed;if(n>=FULL)n=nowH;const k=frameAt(n);if(cur[k]&&cur[k+1])st.t=n;if(++tick%4===0)readout()}
+  if(tick2++%20===0)pump();
+  if(!held){if(!touched)turn(vx*dt*60,0);else if(Math.abs(vx)+Math.abs(vy)>.003){turn(vx*dt*60,vy*dt*60);const k=.95**(dt*60);vx*=k;vy*=k}}
+  if(fly){const k=1-.0025**dt,a=wrap(fly.lon-st.lon),b=fly.lat-st.lat;turn(a*k,b*k);st.zoom+=(Math.max(st.zoom,1.8)-st.zoom)*k;if(Math.abs(a)+Math.abs(b)<.2)fly=null}
+  render(ms/1000);moveMarks();requestAnimationFrame(frame);
+}
+cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false});
+cv.addEventListener('webglcontextrestored',()=>setup());
+async function boot(){
+  const keep=k=>{try{return localStorage.getItem(k)}catch{return null}};
+  try{if(!gl)throw Error('no WebGL 2');setup()}catch(e){console.error(e);$('note').textContent='This browser cannot draw the globe. The forecast below still works.'}
+  setLook(keep('look')||'glow');setLow(+(keep('minPeriod')||10));setTall(+(keep('minHeight')||0));setDir(true);setPlay(st.play);setSpeed(+(keep('speed')||1));
+  if(!window.DecompressionStream){$('note').textContent='Please update your phone or browser: this app needs iOS 16.4 or newer.';return}
+  try{
+    const get=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw Error(u+' '+r.status);return r.json()};
+    info=await get('data/latest.json',{cache:'no-store'});
+    [SPOTS,table]=await Promise.all([get('spots.json'),get(`data/${info.folder}/spots.json`)]);
+  }catch(e){console.error(e);info=null;$('note').textContent='The forecast did not load. Check your connection and reopen.';return}
+  start=new Date(info.run);nowH=Math.min(FULL,Math.max(0,(Date.now()-start)/36e5));st.t=nowH;
+  $('note').textContent=nowH>30?`Forecast is ${Math.round(nowH/24)} days old`.replace('1 days','1 day'):`NOAA run: ${say(0)}`;
+  addMarks();const s=SPOTS.find(x=>x.name===keep('spot'))||SPOTS[0];st.lat=Math.max(-60,Math.min(60,s.lat-4));st.lon=wrap(s.lon-18);
+  st.spot=s;setLayer(keep('layer')||'long');layout();
+  const ro=new ResizeObserver(layout);ro.observe($('stage'));requestAnimationFrame(frame);
+}
+boot();
+}
+</script>
+</body>
+</html>
