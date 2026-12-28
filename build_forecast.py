@@ -2,7 +2,7 @@
 
 Runs on GitHub a few times a day. Output goes to dist/, which is the finished website.
 Source: s3://noaa-gfs-bdp-pds (free, public). Each forecast hour is a GRIB2 file; only the
-nine swell fields are downloaded, using the .idx file that lists where each field sits.
+fifteen fields the app needs are downloaded, using the .idx file that lists where each field sits.
 """
 import gzip
 import json
@@ -12,7 +12,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import cv2
@@ -21,12 +21,15 @@ from scipy.ndimage import distance_transform_edt
 
 BUCKET = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
 FIELDS = ("SWELL", "SWPER", "SWDIR")  # height, period, direction it comes from
+WIND_WAVES = ("WVHGT", "WVPER", "WVDIR")  # the same three, for waves the wind is still pushing
+SEA = ("HTSGW", "WIND", "WDIR")  # height of everything together, wind speed (m/s), where the wind comes from
+WANTED = [(f, n) for n in (1, 2, 3) for f in FIELDS] + [(f, 0) for f in WIND_WAVES + SEA]
 LAST_HOUR = 384  # 16 days
 SPOT_STEP = 3  # hours between spot readings
 MAP_STEP = 6  # hours between map frames
 W, H = 720, 320  # map grid: half degree, 80N to 80S
-LAYERS = ("long", "s1", "s2", "s3")
-MIN_LONG = 0.5  # metres: ignore smaller swell in the "longest" view
+LAYERS = ("long", "s1", "s2", "s3", "wind")
+MIN_LONG = 0.5  # metres: the "longest" map passes over smaller waves, unless that is all there is
 
 
 # ---------- download ----------
@@ -63,16 +66,17 @@ def newest_run(now=None):
 
 
 def find_fields(idx):
-    """Map (field, swell number) to its byte range. Lines look like
+    """Map (field, swell number) to its byte range; the number is 0 for surface fields. Lines look like
     12:3456789:d=2026122306:SWELL:1 in sequence:24 hour fcst:"""
     rows = [line.split(":") for line in idx.strip().splitlines()]
     out = {}
     for n, row in enumerate(rows):
         name, level = row[3], row[4]
-        if name in FIELDS and level[:1] in "123" and "sequence" in level:
+        key = name, 0 if level == "surface" else int(level[0]) if level[:1] in "123" and "sequence" in level else -1
+        if key in WANTED:
             end = int(rows[n + 1][1]) - 1 if n + 1 < len(rows) else ""
-            out[name, int(level[0])] = (int(row[1]), end)
-    missing = [(f, n) for f in FIELDS for n in (1, 2, 3) if (f, n) not in out]
+            out[key] = (int(row[1]), end)
+    missing = [k for k in WANTED if k not in out]
     if missing:
         raise SystemExit(f"NOAA's file layout has changed. Missing {missing}. Index was:\n{idx}")
     return out
@@ -100,16 +104,17 @@ def decode(message):
 
 
 def fetch_hour(run, hour):
-    """Three swells x (height, period, direction) x 721 x 1440. NaN where there is no swell."""
+    """Two arrays. Waves: (swell 1, 2, 3, wind waves) x (height, period, direction) x 721 x 1440, NaN where
+    there are none. Sea: (total height, wind speed, wind direction) x 721 x 1440."""
     url = file_url(run, hour)
     where = find_fields(get(url + ".idx").decode())
-    out = np.empty((3, 3, 721, 1440), np.float32)
-    for f, name in enumerate(FIELDS):
-        for n in (1, 2, 3):
-            out[n - 1, f] = decode(get(url, where[name, n]))
-    empty = ~((out[:, 0] > 0) & (out[:, 1] > 1))
-    out[np.broadcast_to(empty[:, None], out.shape)] = np.nan
-    return out
+    with ThreadPoolExecutor(5) as pool:
+        raw = list(pool.map(lambda key: get(url, where[key]), WANTED))
+    v = np.stack([decode(m) for m in raw])
+    waves, sea = v[:12].reshape(4, 3, 721, 1440), v[12:]
+    empty = ~((waves[:, 0] > 0) & (waves[:, 1] > 1))
+    waves[np.broadcast_to(empty[:, None], waves.shape)] = np.nan
+    return waves, sea
 
 
 # ---------- map frames ----------
@@ -118,9 +123,10 @@ ROW = np.round((90 - (80 - (np.arange(H) + 0.5) / 2)) * 4).astype(int)
 SHIFTS = [(i, j) for i in range(-5, 6) for j in range(-5, 6) if i * i + j * j <= 27]
 
 
-def tidy(height, period, coming_from):
+def tidy(height, period, coming_from, windy=None):
     """Merge small scraps into the swell around them, without averaging different swells.
-    Returns three byte planes: period x10 (0 = none), height x20, direction /360*256."""
+    Returns three byte planes: period x10 (0 = none), height x20, direction /360*256. The direction moves in
+    steps of 4, which leaves its last bit free to mark wind waves (windy) in the "longest" layer."""
     pad = 10
     wide = [np.concatenate([a[:, -pad:], a, a[:, :pad]], 1) for a in (height, period, coming_from)]
     h, t, d = wide
@@ -148,6 +154,9 @@ def tidy(height, period, coming_from):
         np.clip(np.round(h * 10) * 2, 0, 254),
         np.round(np.degrees(np.arctan2(y, x)) % 360 / 360 * 64) % 64 * 4,
     ]).astype(np.uint8)
+    if windy is not None:
+        w = np.concatenate([windy[:, -pad:], windy, windy[:, :pad]], 1)
+        planes[2] += w[iy, ix].astype(np.uint8)
     planes[:, ~ok] = 0
     return planes[:, :, pad:-pad]
 
@@ -159,72 +168,74 @@ def pack(planes):
     return gzip.compress(d.tobytes(), 9, mtime=0)
 
 
-def longest(swells):
-    t = np.where(swells[:, 0] >= MIN_LONG, swells[:, 1], -1)
-    t = np.nan_to_num(t, nan=-1)
-    pick = t.argmax(0)
-    out = np.take_along_axis(swells, pick[None, None], 0)[0].copy()
-    out[:, t.max(0) < 0] = np.nan
-    return out
+def longest(waves):
+    """The longest-period waves at each point, swell or wind waves, and whether they are wind waves."""
+    h, t = np.nan_to_num(waves[:, 0]), np.nan_to_num(waves[:, 1])
+    # Nothing over the minimum height: take the biggest there is, so calm seas are not left blank
+    pick = np.where((h >= MIN_LONG).any(0), np.where(h >= MIN_LONG, t, 0).argmax(0), h.argmax(0))
+    return (*np.take_along_axis(waves, pick[None, None], 0)[0], pick == 3)
 
 
 # ---------- spots ----------
 def nearby(spots):
-    """For each spot, the sea cells within 1.5 degrees on the side it faces: (rows, cols, distance)."""
+    """For each spot, the sea cells within 1.5 degrees, nearest first: (rows, cols, distance in km).
+    Cells on the side away from the open sea count as 55 km further, so they are only a last resort."""
     out = []
     for s in spots:
         r0, c0, k = (90 - s["lat"]) * 4, (s["lon"] % 360) * 4, max(0.2, np.cos(np.radians(s["lat"])))
         n = int(6 / k) + 1
         jj, ii = np.mgrid[int(r0) - 7:int(r0) + 8, int(c0) - n:int(c0) + n + 1]
-        dx, dy = (ii - c0) * k / 2, (r0 - jj) / 2  # in half degrees
+        dx, dy = (ii - c0) * k * 27.8, (r0 - jj) * 27.8
         dist = np.hypot(dx, dy)
-        keep = (dist <= 3) & (jj >= 0) & (jj < 721)
+        keep = (dist <= 167) & (jj >= 0) & (jj < 721)
+        rank = dist.copy()
         if s.get("face") is not None:
             off = (np.degrees(np.arctan2(dx, dy)) - s["face"] + 180) % 360 - 180
-            keep &= (np.abs(off) <= 55) | (dist <= 0.3)
-        out.append((jj[keep], ii[keep] % 1440, dist[keep]))
+            rank += 55 * (np.abs(off) > 55)
+        order = np.argsort(rank[keep], kind="stable")
+        out.append((jj[keep][order], ii[keep][order] % 1440, dist[keep][order]))
     return out
 
 
 def choose_cells(readings, cells):
-    """Pick the most open cell near each spot: the biggest swell, with a small preference for closer ones."""
+    """The nearest cell that NOAA treats as sea, on the side the spot faces."""
     out = []
-    for i, (_, _, dist) in enumerate(cells):
-        first = np.stack([r[i][0] for r in readings])  # hours x field x cell, main swell
-        energy = np.nan_to_num(first[:, 0] * first[:, 1])
-        there = np.isfinite(first[:, 1]).mean(0)
-        score = energy.sum(0) / np.maximum(1, (energy > 0).sum(0)) * (1 - 0.12 * dist)
-        close = there * (dist <= 2.3)
-        for allowed in (close >= 0.6, there >= 0.6, close > 0, there > 0):
-            if allowed.any():
-                out.append(int(np.where(allowed, score, -1).argmax()))
-                break
-        else:
-            out.append(None)
+    for i in range(len(cells)):
+        there = np.mean([np.isfinite(r[i][1][0]) & (np.nan_to_num(r[i][1][0]) > 0) for r in readings], 0)
+        good = np.flatnonzero(there >= 0.6)
+        if not good.size:
+            good = np.flatnonzero(there > 0)
+        out.append(int(good[0]) if good.size else None)
     return out
 
 
 # ---------- one forecast hour ----------
 def work(job):
     run, hour, folder, cells, turn = job
-    swells = fetch_hour(run, hour)
-    if turn:
-        swells[:, 2] = (swells[:, 2] + 180) % 360
+    waves, sea = fetch_hour(run, hour)
+    for part, flip in zip((waves[:3], waves[3:]), turn):
+        if flip:
+            part[:, 2] = (part[:, 2] + 180) % 360
     if hour % MAP_STEP == 0:
-        small = swells[:, :, ROW][:, :, :, COL]
+        small = waves[:, :, ROW][:, :, :, COL]
         for name, layer in zip(LAYERS, (longest(small), *small)):
             with open(f"{folder}/{name}/{hour // MAP_STEP}.bin", "wb") as f:
                 f.write(pack(tidy(*layer)))
-    return hour, [swells[:, :, r, c] for r, c, _ in cells]
+    return hour, [(waves[:, :, r, c], sea[:, r, c]) for r, c, _ in cells]
 
 
 def directions_point_away(first):
     """Swell in the Southern Ocean comes from the west. If it seems to come from the east,
-    the file gives the heading instead, so every direction needs turning round."""
-    south = first[0][:, 400:600]
+    the file gives the heading instead, so every direction needs turning round. Wind waves
+    are checked against the wind itself. Returns whether to turn (swell, wind waves)."""
+    waves, sea = first
+    south = waves[0][:, 400:600]
     east = np.nansum(np.sin(np.radians(south[2])) * south[0] ** 2) / np.nansum(south[0] ** 2)
     print(f"Direction check: {east:+.2f} (negative means 'coming from', as expected)")
-    return east > 0.1
+    gap = np.radians(waves[3, 2] - sea[2])
+    agree = np.nansum(np.cos(gap) * waves[3, 0] ** 2) / np.nansum(waves[3, 0] ** 2 + 0 * gap)
+    print(f"Wind waves against wind: {agree:+.2f} (near +1 means they travel together, as expected)")
+    return bool(east > 0.1), bool(agree < 0)
 
 
 def main(out="dist"):
@@ -251,22 +262,29 @@ def main(out="dist"):
             if hour % 48 == 0:
                 print(f"  hour {hour} done, {time.time() - began:.0f}s", flush=True)
 
-    # Spot readings: for each spot, three swells of [period x10, height x10, direction] per step
-    table = []
+    # Spot readings, one row each for swell 1, 2, 3 and wind waves: [period x10, height x10, direction] per step.
+    # The fifth row is the whole sea: [total height x10, wind in knots, where the wind comes from] per step.
+    table, far = [], []
     for i, cell in enumerate(choose_cells(readings, cells)):
         if cell is None:
             table.append(None)
             print("No sea data near", spots[i]["name"])
             continue
-        v = np.stack([r[i][:, :, cell] for r in readings], 1)  # swell x hour x field
-        rows = np.nan_to_num(np.stack([v[..., 1] * 10, v[..., 0] * 10, v[..., 2]], -1)).round().astype(int)
-        table.append(rows.reshape(3, -1).tolist())
+        if cells[i][2][cell] > 50:
+            far.append(f"{spots[i]['name']} {cells[i][2][cell]:.0f} km")
+        v = np.stack([r[i][0][:, :, cell] for r in readings], 1)  # waves x hour x field
+        sea = np.stack([r[i][1][:, cell] for r in readings])  # hour x field
+        rows = np.concatenate([np.stack([v[..., 1] * 10, v[..., 0] * 10, v[..., 2]], -1),
+                               (sea * [10, 1.94384, 1])[None]])
+        table.append(np.nan_to_num(rows).round().astype(int).reshape(5, -1).tolist())
+    print("Read more than 50 km away:", ", ".join(far) or "none")
     with open(f"{folder}/spots.json", "w") as f:
         json.dump(table, f, separators=(",", ":"))
     # Written last: the app reads this first to learn which run to load
+    stamp = "%Y-%m-%dT%H:%M:%SZ"
     with open(f"{out}/data/latest.json", "w") as f:
-        json.dump({"run": f"{run:%Y-%m-%dT%H:%M:%SZ}", "folder": name, "hours": LAST_HOUR,
-                   "mapStep": MAP_STEP, "spotStep": SPOT_STEP}, f)
+        json.dump({"run": run.strftime(stamp), "built": datetime.now(timezone.utc).strftime(stamp),
+                   "folder": name, "hours": LAST_HOUR, "mapStep": MAP_STEP, "spotStep": SPOT_STEP}, f)
     size = sum(os.path.getsize(os.path.join(d, x)) for d, _, fs in os.walk(out) for x in fs)
     print(f"Finished in {time.time() - began:.0f}s, site is {size / 1e6:.1f} MB")
 

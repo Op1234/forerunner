@@ -51,6 +51,9 @@ header p{margin:3px 0 0;font-size:14px;color:var(--soft)}
 .spot[aria-pressed=true]::before{left:14px;top:14px;width:16px;height:16px;background:var(--hot);border-color:var(--ink)}
 #zoom{position:absolute;right:12px;bottom:12px;display:grid;gap:8px}
 #zoom button{width:44px;padding:0;background:var(--panel);font-size:22px;line-height:1}
+#chop{position:absolute;left:12px;bottom:64px;background:var(--panel);font-size:15px;display:flex;align-items:center;gap:8px}
+#chop::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--mark)}
+#chop[aria-pressed=false]::before{background:none;box-shadow:inset 0 0 0 2px var(--soft)}
 #tools{position:absolute;left:12px;bottom:12px;display:flex;gap:8px}#tools button{background:var(--panel);font-size:15px}
 
 </style>
@@ -61,13 +64,14 @@ header p{margin:3px 0 0;font-size:14px;color:var(--soft)}
     <div><h1>Forerunner</h1><p id="note">Loading forecast</p>
       <div id="layers" role="group" aria-label="Which swell to show"><button data-k="long">Longest</button><button data-k="s1">Swell 1</button><button data-k="s2">2</button><button data-k="s3">3</button></div></div>
   </header>
+  <button id="chop" aria-pressed="false">Wind waves off</button>
   <div id="tools"><button id="dir" aria-pressed="true">Direction on</button><button id="look"></button></div>
   <div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
 </main>
 
 <style>
 #deck{background:var(--panel);padding:12px 16px max(14px,env(safe-area-inset-bottom,0px));display:grid;gap:12px}
-#place{display:grid;gap:6px}
+#place{display:grid;gap:5px}
 .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 #place h2{margin:0;flex:1}
 #find{margin-block:-8px;display:flex;align-items:center;max-width:100%;padding:0;font-size:17px;font-weight:600;border-radius:8px;text-align:left}
@@ -75,20 +79,23 @@ header p{margin:3px 0 0;font-size:14px;color:var(--soft)}
 #find::after{content:"";flex:none;width:8px;height:8px;margin:0 4px 4px 10px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
 #now{font-size:30px;line-height:1;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
 #now small{font-size:15px;font-weight:500;letter-spacing:0;color:var(--soft)}
-#also{margin:0;font-size:14px;color:var(--soft);min-height:20px}
+.sea{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;height:24px;white-space:nowrap}
+#why{display:flex;align-items:center;gap:7px;margin:-10px -6px -10px auto;padding:0 6px;font-weight:600}
+#why i{display:grid;place-items:center;width:20px;height:20px;border:1.5px solid var(--soft);border-radius:50%;font-size:13px;line-height:1;font-style:normal}
+#also{margin:0;font-size:14px;line-height:1.35;color:var(--soft);min-height:38px}
 #news{margin:0;font-size:15px;color:var(--soft);min-height:21px}
-#chart{display:block;width:100%;height:54px;cursor:pointer}
-.play{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center}
-#play{width:48px;height:48px;padding:0;border-radius:50%;background:var(--ink);color:#0a3238;display:grid;place-items:center}
+.graph{position:relative;padding-bottom:38px;min-width:0}
+#chart{display:block;width:100%;height:60px;cursor:ew-resize;overflow:visible;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:#0000;outline-offset:6px;border-radius:4px}
+#clock{position:absolute;left:0;bottom:0;padding:4px 11px;border-radius:14px;background:var(--ink);color:#0a3238;font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;pointer-events:none}
+.play{display:grid;grid-template-columns:48px 1fr;gap:16px;align-items:start;margin-top:4px}
+#play{margin-top:6px;width:48px;height:48px;padding:0;border-radius:50%;background:var(--ink);color:#0a3238;display:grid;place-items:center}
 #play svg{width:20px;height:20px;fill:currentColor}
-.when{display:flex;justify-content:space-between;gap:10px;font-size:15px}
-#clock{font-weight:600}
-#speed{min-height:32px;margin-block:-6px;padding:0 4px;font-size:15px;color:var(--soft)}
-:is(#time,#tall){appearance:none;-webkit-appearance:none;width:100%;height:32px;margin:0;background:none;cursor:pointer;display:block}
-:is(#time,#tall)::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
-:is(#time,#tall)::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
-:is(#time,#tall)::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--ink);border:0}
-:is(#time,#tall)::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--ink);border:0}
+#speed{display:block;width:48px;min-height:44px;padding:0;font-size:15px;font-weight:600;color:var(--soft)}
+#tall{appearance:none;-webkit-appearance:none;width:100%;height:32px;margin:0;background:none;cursor:pointer;display:block}
+#tall::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
+#tall::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+#tall::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--ink);border:0}
+#tall::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--ink);border:0}
 #key{padding-inline:4px}
 #lowtext{font-size:15px;font-weight:600}
 .filters{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -114,17 +121,14 @@ header p{margin:3px 0 0;font-size:14px;color:var(--soft)}
 <section id="deck" aria-label="Forecast">
   <div id="place">
     <div class="top"><h2><button id="find" aria-haspopup="dialog"><span id="name"></span></button></h2><div id="now"></div></div>
-    <p id="news"></p><p id="also"></p>
-    <svg id="chart" role="img" aria-label="Swell period over the forecast"></svg>
+    <div class="sea"><span id="sea"></span><button id="why" aria-haspopup="dialog" aria-label="What are swell and wind waves?"><span id="kind"></span><i>?</i></button></div>
+    <p id="also"></p><p id="news"></p>
+    <div class="play">
+      <div><button id="play" aria-label="Play forecast"></button><button id="speed"></button></div>
+      <div class="graph"><svg id="chart" tabindex="0" role="slider" aria-label="Forecast time. Drag across the bars, or use the arrow keys." aria-valuemin="0" aria-valuemax="384"></svg><div id="clock"></div></div>
+    </div>
   </div>
   <div id="side">
-    <div class="play">
-      <button id="play" aria-label="Play forecast"></button>
-      <div>
-        <div class="when"><span id="clock"></span><button id="speed"></button></div>
-        <input id="time" type="range" min="0" max="384" step="0.25" value="0" aria-label="Forecast time">
-      </div>
-    </div>
     <div id="key"><div class="filters"><label for="low" id="lowtext"></label><button id="hbtn" aria-expanded="false" aria-controls="hrow"></button></div><div id="hrow" hidden><label for="tall">Minimum height</label><input id="tall" type="range" min="0" max="6" step="0.5" value="0"></div><div class="bar"><div id="scale"><div id="dim"></div></div><input id="low" type="range" min="4" max="22" step="1" value="10"></div><div id="ticks"></div></div>
     <p id="src">Made from NOAA's GFS wave forecast. Not affiliated with NOAA. Not for safety decisions.</p>
   </div>
@@ -160,6 +164,25 @@ dialog .fine{font-size:14px;margin:12px 0 4px;text-align:center}
 <dialog id="finder" aria-labelledby="ftitle">
   <header><h2 id="ftitle">Surf spots</h2><button id="shut">Close</button><input id="q" type="search" placeholder="Search spots or regions" aria-label="Search spots or regions" autocomplete="off"></header>
   <div id="list"></div>
+</dialog>
+
+<style>
+#kinds h2{font-size:25px}
+#kinds h3{margin:12px 0 2px;font-size:18px}
+#kinds p{margin:0}
+#kinds table{border-collapse:collapse;margin:8px 0 10px;width:100%}
+#kinds th,#kinds td{text-align:left;padding:5px 0;border-bottom:1px solid #d5e2dd;font-variant-numeric:tabular-nums}
+#kinds th{font-weight:600;color:#3f6467;font-size:14px}
+#kinds button{margin-top:14px}
+</style>
+<dialog id="kinds" aria-labelledby="ktitle">
+  <h2 id="ktitle">Swell or wind waves?</h2>
+  <h3>Swell</h3><p>Waves that have left the wind that made them. Usually cleaner, with more space between them.</p>
+  <h3>Wind waves</h3><p>Waves the wind is still pushing. Often messier, but they can be good where they wrap into a beach with offshore wind, or once the wind drops or turns.</p>
+  <h3>Where NOAA draws the line</h3><p>Longer-period waves move faster, so only stronger wind can keep pushing them. As a rough guide:</p>
+  <table><tr><th>Wind</th><th>Counts as wind waves up to</th></tr><tr><td>10 kt</td><td>6s</td></tr><tr><td>15 kt</td><td>8s</td></tr><tr><td>20 kt</td><td>11s</td></tr><tr><td>25 kt</td><td>14s</td></tr></table>
+  <p>In strong wind, the same waves can switch label from one reading to the next.</p>
+  <button class="go" id="kclose">Got it</button>
 </dialog>
 
 <script>window.echarts={registerMap:(n,g)=>{window.WORLD=g}}</script>
@@ -228,13 +251,15 @@ function cell(x,y){x=(x%GW+GW)%GW;return y<0||y>=GH?-1:4*(y*GW+x)}
 function look1(D,lat,lon){
   const fx=(wrap(lon)+180)*2-.5,fy=(80-lat)*2-.5,x=Math.floor(fx),y=Math.floor(fy),a=fx-x,b=fy-y;let w=0,T=0,H=0,X=0,Y=0;
   for(let j=0;j<2;j++)for(let i=0;i<2;i++){const c=cell(x+i,y+j),v=(i?a:1-a)*(j?b:1-b);if(c<0||!D[c])continue;
-    w+=v;T+=v*D[c]/10;H+=v*D[c+1]/20;const d=D[c+2]/256*2*Math.PI;X-=v*Math.sin(d);Y-=v*Math.cos(d)}
+    w+=v;T+=v*D[c]/10;H+=v*D[c+1]/20;const d=(D[c+2]&252)/256*2*Math.PI;X-=v*Math.sin(d);Y-=v*Math.cos(d)}
   return w>.02?{T:T/w,H:H/w,x:X/w,y:Y/w,w}:null;
 }
 function carried(D,lat,lon,h){
   const a=look1(D,lat,lon);if(!a)return null;const d=h*CG*a.T/111.2;
-  return look1(D,lat-a.y*d,lon-a.x*d/Math.max(.2,Math.cos(lat*RAD)))||a;
+  const b=look1(D,lat-a.y*d,lon-a.x*d/Math.max(.2,Math.cos(lat*RAD)));return b&&b.w>.5?{...b,w:a.w}:a;
 }
+/* The last bit of the direction byte marks wind waves in the "longest" layer */
+const windy=(lat,lon,t)=>{const D=cur[Math.round(t/GAP)],c=cell(Math.floor((wrap(lon)+180)*2),Math.floor((80-lat)*2));return !!D&&c>=0&&layer==='long'&&(D[c+2]&1)===1};
 const frameAt=t=>Math.min(FRAMES-2,Math.floor(t/GAP));
 function sample(lat,lon,t){
   const k=frameAt(t),f=t/GAP-k;if(!cur[k]||!cur[k+1])return null;
@@ -243,27 +268,36 @@ function sample(lat,lon,t){
   const m=n=>((A?A[n]*p:0)+(B?B[n]*q:0))/w,x=m('x'),y=m('y');
   return{T:m('T'),H:m('H'),x,y,from:(Math.atan2(-x,-y)/RAD+360)%360};
 }
+/* Wind waves have their own frames, fetched only while they are switched on */
+let chop=false,gust=[];const gustAsked=new Set();
+function gustAt(lat,lon,t){
+  const k=frameAt(t),f=t/GAP-k;if(!gust[k]||!gust[k+1])return null;
+  const A=look1(gust[k],lat,lon),B=look1(gust[k+1],lat,lon),p=A?(1-f)*A.w*A.H:0,q=B?f*B.w*B.H:0,H=p+q;if(H<.05)return null;
+  const x=(A?A.x*p:0)+(B?B.x*q:0),y=(A?A.y*p:0)+(B?B.y*q:0),m=Math.hypot(x,y)||1;return{H,x:x/m,y:y/m};
+}
 /* Load what is needed now first, then the rest of the forecast in order */
 let active=0,round=0;const asked=new Set();
-async function fetchFrame(k,mine){
-  asked.add(k);active++;
+async function fetchFrame(k,mine,wind){
+  const list=wind?gustAsked:asked;list.add(k);active++;
   try{
-    const res=await fetch(`data/${info.folder}/${layer}/${k}.bin`);if(!res.ok)throw Error(res.status);
+    const res=await fetch(`data/${info.folder}/${wind?'wind':layer}/${k}.bin`);if(!res.ok)throw Error(res.status);
     const raw=new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-    if(mine!==round)return;
+    if(!wind&&mine!==round)return;
     const n=GW*GH,out=new Uint8Array(n*4);
     for(let p=0;p<3;p++)for(let y=0;y<GH;y++){let v=0;for(let x=0;x<GW;x++){const i=y*GW+x;v=v+raw[p*n+i]&255;out[i*4+p]=v}}
-    cur[k]=out;fails=0;drawn=-1;if(st.spot===pin&&(++pinWait%8===0||cur.filter(Boolean).length===FRAMES))pick(pin);
+    fails=0;if(wind){gust[k]=out;return}
+    cur[k]=out;drawn=-1;if(st.spot===pin&&(++pinWait%8===0||cur.filter(Boolean).length===FRAMES))pick(pin);
   }catch(e){
-    if(mine!==round)return;console.error('frame',k,e);
-    if(++fails===3)checkRun(true);setTimeout(()=>mine===round&&asked.delete(k),4000);
+    if(!wind&&mine!==round)return;console.error('frame',k,e);
+    if(++fails===3)checkRun(true);setTimeout(()=>(wind||mine===round)&&list.delete(k),4000);
   }finally{active--;pump()}
 }
 let fails=0,pinWait=0;
 function pump(){
   if(!info||fails>8)return;const k0=frameAt(st.t);
   const want=st.spot===pin?FRAMES:Math.min(FRAMES,10); /* two and a half days ahead, to save mobile data */
-  for(let i=0;i<want&&active<4;i++){const k=(k0+i)%FRAMES;if(!cur[k]&&!asked.has(k))fetchFrame(k,round)}
+  for(let i=0;i<want&&active<4;i++){const k=(k0+i)%FRAMES;if(!cur[k]&&!asked.has(k))fetchFrame(k,round);
+    if(chop&&i<10&&active<4&&!gust[k]&&!gustAsked.has(k))fetchFrame(k,round,true)}
 }
 /* The site moves to a new forecast folder a few times a day, so an app left open needs to notice */
 async function checkRun(broken){
@@ -287,14 +321,15 @@ out vec4 o;
 const FIELD=HEAD+`uniform highp sampler2D now,next;uniform float t;
 vec4 cell(int k,ivec2 c){c.x=(c.x+${GW})%${GW};if(c.y<0||c.y>=${GH})return vec4(0);
  vec3 v=(k==0?texelFetch(now,c,0):texelFetch(next,c,0)).rgb*255.;if(v.r<.5)return vec4(0);
- float d=v.b/256.*2.*PI;return vec4(v.r/10.,v.g/20.,-sin(d),-cos(d));}
+ float d=floor(v.b/4.+.01)/64.*2.*PI;return vec4(v.r/10.,v.g/20.,-sin(d),-cos(d));}
 /* period, height, heading; weight comes back separately */
 vec4 look1(int k,vec2 ll,out float w){vec2 g=vec2((ll.x+180.)*2.-.5,(80.-ll.y)*2.-.5),b=floor(g),f=g-b;vec4 s=vec4(0);w=0.;
  float t0=cell(k,ivec2(floor(g+.5))).x; /* never average two different swells */
  for(int j=0;j<2;j++)for(int i=0;i<2;i++){vec4 c=cell(k,ivec2(b)+ivec2(i,j));float v=(i==1?f.x:1.-f.x)*(j==1?f.y:1.-f.y);if(c.x>0.&&(t0==0.||abs(c.x-t0)<2.)){s+=c*v;w+=v;}}
  return w>.02?s/w:vec4(0);}
 vec4 carried(int k,vec2 p,float h,out float w){vec4 a=look1(k,p,w);if(w<.02)return a;
- float d=h*${CG}*a.x/111.2,w2;vec4 b=look1(k,p-vec2(a.z/max(.2,cos(p.y/180.*PI)),a.w)*d,w2);if(w2<.02)return a;w=w2;return b;}
+ float d=h*${CG}*a.x/111.2,w2;vec4 b=look1(k,p-vec2(a.z/max(.2,cos(p.y/180.*PI)),a.w)*d,w2);if(w2<.02)return a;
+ return abs(a.x-b.x)<2.?mix(a,b,w2):w2>.5?b:a;} /* keep this point's own coverage, so edges stay clean */
 void main(){
  vec2 p=vec2(gl_FragCoord.x/1440.*360.-180.,90.-gl_FragCoord.y/720.*180.);
  float f=t,wa,wb;
@@ -303,7 +338,7 @@ void main(){
  o=vec4(v.x/25.,min(1.,v.y/12.),min(1.,w),1);
 }`;
 /* pass 2: the globe */
-const GLOBE=HEAD+`uniform sampler2D field,land,ramp;uniform vec2 mid,view;uniform float R,low,tall;uniform vec3 base,sky0,sky1,air;
+const GLOBE=HEAD+`uniform sampler2D field,land,ramp,gust0,gust1;uniform vec2 mid,view;uniform float R,low,tall,blow,when;uniform vec3 mark;uniform vec3 base,sky0,sky1,air;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){
  vec2 q=(gl_FragCoord.xy-mid)/R;float r=length(q);
@@ -321,6 +356,10 @@ void main(){
   vec4 f=texelFetch(field,ivec2(mod((uv+d)*vec2(1440,720),vec2(1440,720))),0);float T=f.r*25.,H=f.g*12.;
   vec3 k=mix(base,texture(ramp,vec2((T-4.)/18.,.5)).rgb,.3+.7*smoothstep(.3,2.2,H))*(.84+.3*smoothstep(1.,7.,H));
   c+=mix(base*.9,k,smoothstep(.35,.8,f.b)*smoothstep(low-.5,low+.1,T)*smoothstep(tall-.2,tall+.05,H+.01))*(i==0?.32:.17);}
+ /* wind waves: a contrasting tint over the swell, stronger where they are bigger */
+ float north=(80.-(.5-uv.y)*180.)/160.;
+ if(blow>0.&&north>0.&&north<1.){vec2 g=vec2(uv.x,north);float w=mix(texture(gust0,g).r,texture(gust1,g).r,when)*12.75;
+  c=mix(c,mark,blow*smoothstep(.5,2.,w)*(.28+.4*smoothstep(1.,4.,w))*(1.+.55*(1.-smoothstep(.1,.6,max(c.r,max(c.g,c.b))))));}
  float lod=log2(max(1.,2048./(2.*PI*R*max(z,.3))));
  float L=textureLod(land,uv,lod).r,near=textureLod(land,uv,4.5).r;
  L=smoothstep(.35,.65,L);
@@ -333,14 +372,16 @@ void main(){
 /* pass 3: direction. Thin streaks glide the way the swell is heading: bright head, fading tail */
 const CREST=`#version 300 es
 precision highp float;
-layout(location=0) in vec4 a;layout(location=1) in vec4 b; /* x, y, heading x, heading y | length, alpha */
-uniform vec2 size;uniform float dpr;out vec2 v;out float w;
+layout(location=0) in vec4 a;layout(location=1) in vec4 b; /* x, y, heading x, heading y | length, alpha, 1 for wind waves */
+uniform vec2 size;uniform float dpr;out vec2 v;out float w;out float kind;
 void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.,n=a.zw,m=vec2(-n.y,n.x);
- vec2 p=(a.xy+n*(c.x*.5-.5)*b.x+m*c.y*2.2)*dpr;v=c;w=b.y;gl_Position=vec4(p/size*2.-1.,0,1);}`;
+ vec2 p=(a.xy+n*(c.x*.5-.5)*b.x+m*c.y*(b.z>.5?2.7:2.2))*dpr;kind=b.z;v=c;w=b.y;gl_Position=vec4(p/size*2.-1.,0,1);}`;
 const CRESTF=`#version 300 es
-precision highp float;in vec2 v;in float w;out vec4 o;
-void main(){float x=v.x*.5+.5;float a=w*x*x*smoothstep(1.,.93,x)*smoothstep(1.,.15,abs(v.y)/(.35+.65*x));o=vec4(vec3(1.,.99,.96)*a,a);}`;
-let pair=[],held2=[null,null],fieldTex,ready=false,U={},fbo;const FW=1440,FH=720;let crestVAO,crestBuf;
+precision highp float;in vec2 v;in float w;in float kind;uniform vec3 dash;out vec4 o;
+void main(){float x=v.x*.5+.5;float a=w*x*x*smoothstep(1.,.93,x)*smoothstep(1.,.15,abs(v.y)/(.35+.65*x));
+ /* white: swell. Otherwise: wind waves */
+ o=vec4((kind>.5?dash:vec3(1.,.99,.96))*a,a);}`;
+let pair=[],gustTex=[],gustHeld=[null,null],held2=[null,null],fieldTex,ready=false,U={},fbo;const FW=1440,FH=720;let crestVAO,crestBuf;
 function prog(fs,vs=VS){const p=gl.createProgram();for(const [k,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(k);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)&&!gl.isContextLost())throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
   gl.linkProgram(p);return new Proxy({p},{get:(o,k)=>k in o?o[k]:o[k]=gl.getUniformLocation(p,k)})}
 function tex(unit,wx,filter,fill){const x=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,x);fill();
@@ -352,23 +393,28 @@ function setup(){
   U.v=gl.createVertexArray();gl.bindVertexArray(U.v);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
   for(const [i,u] of [[0,0],[1,4]])pair[i]=tex(u,gl.CLAMP_TO_EDGE,gl.NEAREST,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,GW,GH,0,gl.RGBA,gl.UNSIGNED_BYTE,null));
   held2=[null,null];
+  for(const i of [0,1])gustTex[i]=tex(5+i,gl.REPEAT,gl.LINEAR,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,GW,GH,0,gl.RED,gl.UNSIGNED_BYTE,null));
+  gustHeld=[null,null];
   const ft=fieldTex=tex(1,gl.REPEAT,gl.LINEAR,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,FW,FH,0,gl.RGBA,gl.UNSIGNED_BYTE,null));
   const sharp=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE));
   tex(2,gl.REPEAT,gl.LINEAR_MIPMAP_LINEAR,()=>{gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,paint(sharp,sharp/2,0));gl.generateMipmap(gl.TEXTURE_2D)});
   tex(3,gl.CLAMP_TO_EDGE,gl.LINEAR,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,512,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null));
   fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,ft,0);
   gl.useProgram(U.f.p);gl.uniform1i(U.f.now,0);gl.uniform1i(U.f.next,4);
-  gl.useProgram(U.g.p);gl.uniform1i(U.g.field,1);gl.uniform1i(U.g.land,2);gl.uniform1i(U.g.ramp,3);
+  gl.useProgram(U.g.p);gl.uniform1i(U.g.field,1);gl.uniform1i(U.g.land,2);gl.uniform1i(U.g.ramp,3);gl.uniform1i(U.g.gust0,5);gl.uniform1i(U.g.gust1,6);
   drawn=-1;ready=true;tint();
 }
 function tint(){
   if(!ready)return;const h=THEMES[look],rp=new Uint8Array(512*4);for(let i=0;i<512;i++)rp.set([...colour(4+(i+.5)/512*18),255],i*4);
   gl.activeTexture(gl.TEXTURE3);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,1,gl.RGBA,gl.UNSIGNED_BYTE,rp);
-  gl.useProgram(U.g.p);gl.uniform3fv(U.g.base,h.base);gl.uniform3fv(U.g.sky0,h.sky.slice(0,3));gl.uniform3fv(U.g.sky1,h.sky.slice(3));gl.uniform3fv(U.g.air,h.air);
+  gl.useProgram(U.g.p);gl.uniform3fv(U.g.base,h.base);gl.uniform3fv(U.g.sky0,h.sky.slice(0,3));gl.uniform3fv(U.g.sky1,h.sky.slice(3));gl.uniform3fv(U.g.air,h.air);gl.uniform3fv(U.g.mark,MARK[look]);
 }
+/* Wind waves: tint for each style, then the colour of their streaks */
+const MARK={reef:[.05,.3,1],steps:[1,1,1],glow:[.72,1,.3]},DASH={reef:[.86,1,.22],steps:[.02,.05,.13],glow:[.02,.05,.13]};
 function setLook(k){
   if(!THEMES[k])k='reef';look=k;RAMP=THEMES[k].ramp;
   ['--bg','--panel','--line','--soft'].forEach((v,i)=>document.documentElement.style.setProperty(v,THEMES[k].css[i]));
+  document.documentElement.style.setProperty('--mark',`rgb(${MARK[k].map(x=>x*255)})`);
   $('look').textContent={reef:'Reef',steps:'Stepped',glow:'Glow'}[k];
   try{localStorage.setItem('look',k)}catch{}
   paintKey();tint();chart();
@@ -376,11 +422,11 @@ function setLook(k){
 
 /* ---- State ---- */
 let start=new Date(),nowH=0;
-const RATE=3.75; /* forecast hours per second at 1x */
+const RATE=1.875; /* forecast hours per second at 1x */
 const st={t:0,speed:1,lon:-28,lat:36,zoom:1,low:10,tall:0,dir:true,play:!calm,spot:null};
-let busy=[],W=1,Hh=1,R=1,dpr=1,drawn=-1,vx=calm?0:-.02,vy=0,held=false,touched=false,fade=0,tallNow=-1,last=0;
+let busy=[],W=1,Hh=1,R=1,dpr=1,drawn=-1,vx=calm?0:-.02,vy=0,held=false,touched=false,fade=0,blow=0,tallNow=-1,last=0;
 function layout(){const b=$('stage').getBoundingClientRect();W=b.width;Hh=b.height;dpr=Math.min(2,devicePixelRatio||1);cv.width=W*dpr;cv.height=Hh*dpr;
-  busy=['note','layers','tools','zoom'].map(i=>{const r=$(i).getBoundingClientRect();return[r.left-b.left-6,r.top-b.top-6,r.right-b.left+6,r.bottom-b.top+6]});chart()}
+  busy=['note','layers','tools','chop','zoom'].map(i=>{const r=$(i).getBoundingClientRect();return[r.left-b.left-6,r.top-b.top-6,r.right-b.left+6,r.bottom-b.top+6]});chart()}
 const radius=()=>Math.min(W*.47,Hh*.42)*st.zoom, midY=()=>Hh*.55;
 function project(lat,lon){const p=lat*RAD,l=(lon-st.lon)*RAD,v=st.lat*RAD;
   return{x:W/2+R*Math.cos(p)*Math.sin(l),y:midY()-R*(Math.sin(p)*Math.cos(v)-Math.cos(p)*Math.sin(v)*Math.cos(l)),z:Math.sin(p)*Math.sin(v)+Math.cos(p)*Math.cos(v)*Math.cos(l)}}
@@ -413,54 +459,76 @@ function moveMarks(){
 
 /* ---- Forecast panel ---- */
 const date=h=>new Date(start.getTime()+h*36e5);
-const day=new Intl.DateTimeFormat(undefined,{weekday:'short',day:'numeric',month:'short'}),hour=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
-const say=h=>{const d=date(Math.round(h));return day.format(d)+', '+hour.format(d)};
+const phone=Intl.DateTimeFormat().resolvedOptions().timeZone,clocks={};
+const clock=z=>clocks[z]??=[new Intl.DateTimeFormat(undefined,{weekday:'short',day:'numeric',month:'short',timeZone:z}),new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZone:z})];
+/* Times are the spot's own local time, or your phone's for a point in open sea */
+const say=(h,z=st.spot?.zone||phone)=>{const d=date(Math.round(h)),[day,hour]=clock(z);return day.format(d)+', '+hour.format(d)};
+const away=()=>{const z=st.spot?.zone;return z&&z!==phone&&say(st.t,z)!==say(st.t,phone)};
 const WIND=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 let series=[];
-/* Spot readings come straight from NOAA's numbers, every 3 hours: [swell 1, 2, 3], each [period x10, height x10, direction, ...] */
-function swellsAt(s,h){
-  const t=table[SPOTS.indexOf(s)],i=Math.min(FULL/STEP,Math.max(0,Math.round(h/STEP)))*3;
-  return t?t.map((a,n)=>({n:n+1,T:a[i]/10,H:a[i+1]/10,from:a[i+2]})).filter(x=>x.T>0):[];
+/* Spot readings come straight from NOAA's numbers, every 3 hours. Rows are swell 1, 2, 3 and wind waves, each
+   [period x10, height x10, direction, ...], then the whole sea: [height x10, wind in knots, where the wind comes from, ...] */
+const NAMES=['Swell 1','Swell 2','Swell 3','Wind waves'],from=d=>WIND[Math.round(d/22.5)%16];
+const slot=h=>Math.min(FULL/STEP,Math.max(0,Math.round(h/STEP)))*3;
+function wavesAt(s,h){
+  const t=table[SPOTS.indexOf(s)],i=slot(h);
+  return t?t.slice(0,4).map((a,n)=>({n:n+1,name:NAMES[n],T:a[i]/10,H:a[i+1]/10,from:a[i+2]})).filter(x=>x.T>0&&x.H>0).sort((a,b)=>b.H*b.H*b.T-a.H*a.H*a.T):[]; /* strongest first: wave power goes with height squared times period */
 }
+function seaAt(s,h){const t=table[SPOTS.indexOf(s)],i=slot(h);return t?{H:t[4][i]/10,wind:t[4][i+1],from:t[4][i+2]}:null}
+/* What to lead with: the strongest waves in the water, or the one swell you chose */
 function spotAt(s,h){
-  if(s===pin)return sample(s.lat,s.lon,h);
-  const all=swellsAt(s,h);if(layer!=='long')return all.find(x=>'s'+x.n===layer)||null;
-  return all.filter(x=>x.H>=.5).sort((a,b)=>b.T-a.T)[0]||null;
+  if(s===pin){const v=sample(s.lat,s.lon,h);return v&&{...v,name:layer!=='long'?NAMES[layer[1]-1]:windy(s.lat,s.lon,h)?'Wind waves':'Swell'}}
+  const all=wavesAt(s,h);return (layer==='long'?all[0]:all.find(x=>'s'+x.n===layer))||null;
 }
+/* The longest-period waves over half a metre: often the first sign of a new swell */
+function longAt(s,h){return s===pin||layer!=='long'?spotAt(s,h):wavesAt(s,h).filter(x=>x.H>=.5).sort((a,b)=>b.T-a.T)[0]||null}
 function pick(s){
   for(const x of [...SPOTS,pin])x.el.setAttribute('aria-pressed',x===s);
   pin.el.hidden=s!==pin;st.spot=s;if(s!==pin)try{localStorage.setItem('spot',s.name)}catch{}
   $('name').textContent=s.name;
-  series=[];for(let h=0;h<=FULL;h+=STEP)series.push({h,T:0,H:0,...spotAt(s,h)});
+  series=[];for(let h=0;h<=FULL;h+=STEP)series.push({h,T:0,H:0,...spotAt(s,h),long:longAt(s,h)});
   news();chart();readout();
 }
 function news(){
-  const peak=(a,b)=>series.filter(x=>x.h>=a&&x.h<=b&&x.H>Math.max(.7,st.tall)&&x.T>=13).sort((x,y)=>y.T-x.T)[0];
+  const peak=(a,b)=>series.filter(x=>x.h>=a&&x.h<=b).map(x=>({...x.long,h:x.h})).filter(x=>x.H>Math.max(.7,st.tall)&&x.T>=13).sort((x,y)=>y.T-x.T)[0];
   const p=peak(nowH,FULL);
-  $('news').textContent=p?`Longest ahead: ${p.T.toFixed(0)}s, ${say(p.h)}${p.h-nowH>WEEK?' (early outlook)':''}`:'No long-period swell in this forecast';
+  $('news').textContent=p?`Longest ahead: ${p.T.toFixed(0)}s, ${say(p.h)}${p.h-nowH>WEEK?' (early outlook)':''}`:'Nothing 13s or longer in this forecast';
 }
 function chart(){
-  const el=$('chart'),w=el.clientWidth,h=54;if(!w||!series.length)return;
+  const el=$('chart'),w=el.clientWidth,h=60;if(!w||!series.length)return;
   const bw=w/series.length;
-  el.innerHTML=series.map((x,i)=>{const H=x.T?Math.max(5,(x.T-4)/18*h):3;
-    return `<rect x="${(i*bw).toFixed(1)}" y="${(h-H).toFixed(1)}" width="${Math.max(1,bw-(bw>4?.8:.4)).toFixed(1)}" height="${H.toFixed(1)}" opacity="${(st.low>4&&x.T<st.low||x.H<st.tall?.3:1)*(x.h-nowH>WEEK?.55:1)}" fill="${x.T?`rgb(${colour(x.T)})`:'var(--line)'}"/>`}).join('')
+  /* Solid bar: the waves in the reading above. Faint top: a longer swell in the water at the same time */
+  const tall=T=>Math.max(5,(T-4)/18*h),bar=(i,y,H,x,o)=>`<rect x="${(i*bw).toFixed(1)}" y="${(h-y).toFixed(1)}" width="${Math.max(1,bw-(bw>4?.8:.4)).toFixed(1)}" height="${H.toFixed(1)}" opacity="${((st.low>4&&x.T<st.low||x.H<st.tall?.3:1)*(x.h-nowH>WEEK?.55:1)*o).toFixed(2)}" fill="${x.T?`rgb(${colour(x.T)})`:'var(--line)'}"/>`;
+  el.innerHTML=series.map((x,i)=>{const H=x.T?tall(x.T):3,l=x.long;
+    return bar(i,H,H,x,1)+(l&&l.T>x.T+.5?bar(i,tall(l.T),tall(l.T)-H-1,{...l,h:x.h},.45):'')}).join('')
    +(nowH+WEEK<FULL-60?`<text x="${w*(nowH+WEEK)/FULL+6}" y="13" fill="#f3f7f2" stroke="var(--panel)" stroke-width="4" paint-order="stroke" font-size="13">Early outlook</text>`:'')
-   +`<rect id="head" y="0" width="2" height="${h}" fill="#f3f7f2"/>`;head();
+   +`<g id="head"><path d="M0 0V${h}" stroke="#f3f7f2" stroke-width="2.5"/><circle cy="${h}" r="8" fill="#f3f7f2" stroke="var(--panel)" stroke-width="2"/></g>`;head();
 }
-function head(){$('head')?.setAttribute('x',($('chart').clientWidth-2)*st.t/FULL)}
+function head(){const w=$('chart').clientWidth,x=w*st.t/FULL,p=$('clock');$('head')?.setAttribute('transform',`translate(${x.toFixed(1)})`);
+  p.style.transform=`translateX(${Math.min(w-p.offsetWidth,Math.max(0,x-p.offsetWidth/2)).toFixed(1)}px)`}
+/* Is the wind blowing onto the beach or off it? Uses the way the spot faces, from spots.json */
+function shore(s,from){if(s.face==null)return'';const off=Math.abs(wrap(from-s.face));return off<50?'onshore':off>130?'offshore':'cross-shore'}
 function readout(){
-  const x=spotAt(st.spot,st.t);
-  $('now').innerHTML=!x?'<small>No clear swell now</small>':`${x.T.toFixed(0)}s <small>${x.H.toFixed(1)}m from ${WIND[Math.round(x.from/22.5)%16]}</small>`;
-  const rest=st.spot===pin?[]:swellsAt(st.spot,st.t).filter(y=>x?y.n!==x.n:true);
-  $('also').textContent=rest.length?'Also '+rest.map(y=>`${y.T.toFixed(0)}s ${y.H.toFixed(1)}m ${WIND[Math.round(y.from/22.5)%16]}`).join(', '):'';
-  $('clock').textContent=say(st.t);$('time').value=st.t;$('time').setAttribute('aria-valuetext',say(st.t));head();
+  const x=spotAt(st.spot,st.t),spot=st.spot!==pin,sea=spot?seaAt(st.spot,st.t):null,rest=spot?wavesAt(st.spot,st.t).filter(y=>!x||y.n!==x.n):[];
+  $('now').innerHTML=x?`${x.T.toFixed(0)}s <small>${x.H.toFixed(1)}m from ${from(x.from)}</small>`:`<small>${layer==='long'?'No waves in this reading':'No '+NAMES[layer[1]-1].toLowerCase()+' now'}</small>`;
+  $('kind').textContent=x?x.name:'Swell types';
+  const way=sea&&sea.wind>2?shore(st.spot,sea.from):'';
+  $('sea').innerHTML=!sea?'':sea.wind>2?`Wind ${from(sea.from)} ${sea.wind}kt${way?`, <b>${way}</b>`:''}`:'Hardly any wind';
+  $('also').textContent=(sea?`All waves ${sea.H.toFixed(1)}m. `:'')+(rest.length?'Also '+rest.map(y=>`${y.T.toFixed(0)}s ${y.H.toFixed(1)}m ${from(y.from)} ${y.n>3?'wind waves':'swell'}`).join(', '):'');
+  $('clock').textContent=say(st.t)+(away()?' there':'');$('chart').setAttribute('aria-valuenow',Math.round(st.t));$('chart').setAttribute('aria-valuetext',say(st.t));head();
 }
-$('chart').onclick=e=>{const h=e.offsetX/$('chart').clientWidth*FULL;st.t=Math.min(FULL,h);setPlay(false);readout()};
+/* Drag anywhere across the bars to move through the forecast. It pauses, and stays where you let go */
+let scrub=null;const graph=$('chart');
+const goTo=t=>{st.t=Math.min(FULL,Math.max(0,t));setPlay(false);readout()};
+const scrubTo=e=>{const b=graph.getBoundingClientRect();goTo((e.clientX-b.left)/b.width*FULL)};
+graph.onpointerdown=e=>{if(scrub!==null||e.button)return;scrub=e.pointerId;graph.setPointerCapture(scrub);scrubTo(e)};
+graph.onpointermove=e=>{if(e.pointerId===scrub)scrubTo(e)};
+graph.onpointerup=graph.onpointercancel=e=>{if(e.pointerId===scrub)scrub=null};
+graph.onkeydown=e=>{const t={ArrowLeft:st.t-3,ArrowRight:st.t+3,ArrowDown:st.t-3,ArrowUp:st.t+3,PageDown:st.t-24,PageUp:st.t+24,Home:0,End:FULL}[e.key];if(t!==undefined){goTo(t);e.preventDefault()}};
 
 /* ---- Controls ---- */
 function setPlay(v){st.play=v;$('play').setAttribute('aria-label',v?'Pause forecast':'Play forecast');$('play').innerHTML=v?'<svg viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg>':'<svg viewBox="0 0 20 20"><path d="M5 2l13 8-13 8z"/></svg>'}
 $('play').onclick=()=>{if(!st.play&&st.t>=FULL-.5)st.t=nowH;setPlay(!st.play)};
-$('time').oninput=e=>{st.t=+e.target.value;setPlay(false);readout()};
 function setLow(v){st.low=v=Math.min(20,Math.max(4,v));$('low').value=v;$('low').setAttribute('aria-valuetext',v<=4?'All swell':v+' seconds and longer');
   $('lowtext').textContent=v<=4?'Showing all swell':`Showing ${v}s and longer`;$('dim').style.width=pct(v)+'%';
   try{localStorage.setItem('minPeriod',v)}catch{}chart()}
@@ -471,11 +539,13 @@ $('tall').oninput=e=>setTall(+e.target.value);
 $('hbtn').onclick=()=>{const o=$('hrow').hidden;$('hrow').hidden=!o;$('hbtn').setAttribute('aria-expanded',o)};
 function setDir(v){st.dir=v;$('dir').setAttribute('aria-pressed',v);$('dir').textContent=v?'Direction on':'Direction off'}
 $('dir').onclick=()=>setDir(!st.dir);
+function setChop(v){chop=v;$('chop').setAttribute('aria-pressed',v);$('chop').textContent=v?'Wind waves on':'Wind waves off';try{localStorage.setItem('chop',v?'on':'off')}catch{}pump()}
+$('chop').onclick=()=>setChop(!chop);
 const zoomTo=z=>{st.zoom=Math.min(7,Math.max(.8,z));touched=true};
 $('in').onclick=()=>zoomTo(st.zoom*1.5);$('out').onclick=()=>zoomTo(st.zoom/1.5);
 $('look').setAttribute('aria-label','Change colour style');
 $('look').onclick=()=>{const all=['glow','steps','reef'];setLook(all[(all.indexOf(look)+1)%3])};
-/* Which swell the map and chart show. "Longest" takes the longest-period of the three at each point */
+/* Which swell the map and chart show. "Longest" maps the longest-period waves at each point, swell or wind waves */
 function setLayer(k){
   if(!['long','s1','s2','s3'].includes(k))k='long';layer=k;round++;cur=[];asked.clear();fails=0;held2=[null,null];
   for(const b of $('layers').children)b.setAttribute('aria-pressed',b.dataset.k===k);
@@ -483,22 +553,23 @@ function setLayer(k){
   pump();if(st.spot)pick(st.spot);
 }
 $('layers').onclick=e=>{const k=e.target.dataset.k;if(k&&k!==layer)setLayer(k)};
-function setSpeed(v){st.speed=v===2?2:1;$('speed').textContent=st.speed+'x speed';try{localStorage.setItem('speed',st.speed)}catch{}}
+function setSpeed(v){st.speed=v===2?2:1;$('speed').textContent=st.speed+'x';$('speed').setAttribute('aria-label',`Speed ${st.speed}x. Tap to change`);try{localStorage.setItem('speed',st.speed)}catch{}}
 $('speed').onclick=()=>setSpeed(3-st.speed);
 /* List of spots, with the reading at the time shown on the globe */
 const finder=$('finder'),plain=x=>x.normalize('NFD').replace(/[\u0300-\u036f']/g,'').toLowerCase();let rows=[];
 function drawList(){
   const q=plain($('q').value.trim()),row=x=>`<button data-i="${x.i}"><span>${x.s.name}</span><b>${x.v?`<i style="background:rgb(${colour(x.v.T)})"></i>${x.v.T.toFixed(0)}s`:'–'}</b><small>${x.v?x.v.H.toFixed(1)+'m':''}</small></button>`;
   let h='';
-  if(!q)h='<h3>Longest swell at this time</h3>'+rows.filter(x=>x.v&&x.v.H>=.7).sort((a,b)=>b.v.T-a.v.T).slice(0,5).map(row).join('');
+  if(!q)h='<h3>Longest period at this time</h3>'+rows.filter(x=>x.l&&x.l.H>=.7).sort((a,b)=>b.l.T-a.l.T).slice(0,5).map(x=>row({...x,v:x.l})).join('');
   const hit=rows.filter(x=>!q||plain(x.s.name+' '+x.s.area).includes(q));let area='';
   for(const x of hit){if(x.s.area!==area){area=x.s.area;h+=`<h3>${area}</h3>`}h+=row(x)}
   $('list').innerHTML=h||'<p style="margin-top:16px">No spots match. You can also tap any sea on the globe.</p>';$('list').scrollTop=0;
 }
-$('find').onclick=()=>{setPlay(false);rows=SPOTS.map((s,i)=>({s,i,v:spotAt(s,st.t)}));$('q').value='';$('ftitle').textContent=SPOTS.length+' surf spots';drawList();finder.showModal();$('shut').focus()};
+$('find').onclick=()=>{setPlay(false);rows=SPOTS.map((s,i)=>({s,i,v:spotAt(s,st.t),l:longAt(s,st.t)}));$('q').value='';$('ftitle').textContent=SPOTS.length+' surf spots';drawList();finder.showModal();$('shut').focus()};
 $('q').oninput=drawList;$('shut').onclick=()=>finder.close();finder.onclick=e=>{if(e.target===finder)finder.close()};
 $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=SPOTS[b.dataset.i];finder.close();pick(s);touched=true;vx=vy=0;fly=calm?null:s;if(calm){st.lat=s.lat;st.lon=s.lon}};
 let fly=null;
+const kinds=$('kinds');$('why').onclick=()=>{setPlay(false);kinds.showModal();kinds.scrollTop=0};$('kclose').onclick=()=>kinds.close();kinds.onclick=e=>{if(e.target===kinds)kinds.close()};
 
 /* Drag, flick, pinch, tap */
 const pts=new Map();let moved=0,gap=0;
@@ -528,16 +599,20 @@ function render(clock){
     gl.uniform1f(U.f.t,st.t/GAP-k);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindTexture(gl.TEXTURE_2D,fieldTex)}
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.useProgram(U.g.p);
   fade+=((st.low<=4?0:st.low)-fade)*(calm?1:.2);
+  const windy=chop&&gust[k]&&gust[k+1];
+  if(windy)[gust[k],gust[k+1]].forEach((D,i)=>{if(gustHeld[i]===D)return;gustHeld[i]=D;const h=new Uint8Array(GW*GH);for(let n=0;n<h.length;n++)h[n]=D[n*4+1];
+    gl.activeTexture(gl.TEXTURE5+i);gl.bindTexture(gl.TEXTURE_2D,gustTex[i]);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,GW,GH,gl.RED,gl.UNSIGNED_BYTE,h)});
+  blow+=((windy?1:0)-blow)*(calm?1:.2);gl.uniform1f(U.g.blow,blow<.01?0:blow);if(windy)gl.uniform1f(U.g.when,st.t/GAP-k);
   gl.uniform1f(U.g.low,fade);tallNow+=((st.tall||-1)-tallNow)*(calm?1:.2);gl.uniform1f(U.g.tall,tallNow);gl.uniform1f(U.g.R,R*dpr);
   gl.uniform2f(U.g.mid,cv.width/2,cv.height-midY()*dpr);gl.uniform2f(U.g.view,st.lon*RAD,st.lat*RAD);
   gl.drawArrays(gl.TRIANGLES,0,3);
-  const n=ride(clock);if(!n)return;
+  const n=windRide(clock,ride(clock));if(!n)return;
   gl.useProgram(U.c.p);gl.bindVertexArray(crestVAO);gl.bindBuffer(gl.ARRAY_BUFFER,crestBuf);gl.bufferData(gl.ARRAY_BUFFER,crests.subarray(0,n*8),gl.DYNAMIC_DRAW);
-  gl.uniform2f(U.c.size,cv.width,cv.height);gl.uniform1f(U.c.dpr,dpr);
+  gl.uniform2f(U.c.size,cv.width,cv.height);gl.uniform1f(U.c.dpr,dpr);gl.uniform3fv(U.c.dash,DASH[look]);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);gl.disable(gl.BLEND);gl.bindVertexArray(U.v);
 }
 /* Streaks are spread evenly: the screen is split into tiles and each tile keeps one alive */
-const MAXC=700,crests=new Float32Array(MAXC*8),riders=Array.from({length:MAXC},()=>({age:9,life:0}));let lastRide=0;
+const MAXC=700,MAXF=700,crests=new Float32Array((MAXC+MAXF)*8),riders=Array.from({length:MAXC},()=>({age:9,life:0}));let lastRide=0;
 function ride(clock){
   const dt=Math.min(.05,clock-lastRide);lastRide=clock;let n=0;if(!st.dir)return 0;
   const tile=Math.max(30,Math.sqrt(W*Hh/MAXC)),cols=Math.ceil(W/tile),want=Math.min(MAXC,cols*Math.ceil(Hh/tile)),carry=st.play?RATE*st.speed*CG/KM/RAD:0;
@@ -559,6 +634,22 @@ function ride(clock){
   }
   return n;
 }
+/* Wind waves get their own streaks: coloured, shorter and slower than the swell's, heading the way the wind waves go */
+const caps=Array.from({length:MAXF},()=>({age:9,life:0}));let lastCap=0;
+function windRide(clock,n){
+  const dt=Math.min(.05,clock-lastCap);lastCap=clock;if(!chop||!st.dir)return n;
+  const tile=Math.max(24,Math.sqrt(W*Hh/MAXF)),cols=Math.ceil(W/tile),want=Math.min(MAXF,cols*Math.ceil(Hh/tile)),carry=st.play?RATE*st.speed*CG/KM/RAD:0;
+  for(let i=0;i<want;i++){const c=caps[i];c.age+=dt;
+    if(c.age>c.life){const first=!c.life,g=unproject((i%cols+Math.random())*tile,((i/cols|0)+Math.random())*tile);c.life=1.8+Math.random()*1.2;c.age=first?Math.random()*c.life:0;c.v=null;
+      const v=g&&!at(fineData,2048,1024,g.lat,g.lon)&&gustAt(g.lat,g.lon,st.t);if(!v||v.H<1){c.life=.4;c.age=0;continue}
+      c.v=v;c.lat=g.lat;c.lon=g.lon}
+    if(!c.v)continue;const v=c.v,sp=calm?0:dt*7*(carry+.9/(R*RAD)),cs=Math.max(.2,Math.cos(c.lat*RAD));
+    c.lat+=v.y*sp;c.lon=wrap(c.lon+v.x*sp/cs);const p=project(c.lat,c.lon);if(p.z<.2||at(fineData,2048,1024,c.lat,c.lon))continue;
+    const q=project(c.lat+v.y*.4,c.lon+v.x*.4/cs),dx=q.x-p.x,dy=p.y-q.y,d=Math.hypot(dx,dy)||1,sq=Math.min(1,d/(.4*RAD*R));
+    crests.set([p.x,Hh-p.y,dx/d,dy/d,(9+1.6*Math.min(4,v.H))*(.4+.6*sq),Math.sin(Math.PI*Math.min(1,c.age/c.life))*(.6+.35*smooth(1,3.5,v.H))*smooth(.2,.5,p.z),1,0],n++*8);
+  }
+  return n;
+}
 function frame(ms){
   const dt=Math.min(.05,(ms-last)/1000||0);last=ms;
   if(st.play){let n=st.t+dt*RATE*st.speed;if(n>=FULL)n=nowH;const k=frameAt(n);if(cur[k]&&cur[k+1])st.t=n;if(++tick%4===0)readout()}
@@ -572,7 +663,7 @@ cv.addEventListener('webglcontextrestored',()=>setup());
 async function boot(){
   const keep=k=>{try{return localStorage.getItem(k)}catch{return null}};
   try{if(!gl)throw Error('no WebGL 2');setup()}catch(e){console.error(e);$('note').textContent='This browser cannot draw the globe. The forecast below still works.'}
-  setLook(keep('look')||'glow');setLow(+(keep('minPeriod')||10));setTall(+(keep('minHeight')||0));setDir(true);setPlay(st.play);setSpeed(+(keep('speed')||1));
+  setLook(keep('look')||'reef');setLow(+(keep('minPeriod')||10));setTall(+(keep('minHeight')||0));setDir(true);setChop(keep('chop')==='on');setPlay(st.play);setSpeed(+(keep('speed')||1));
   if(!window.DecompressionStream){$('note').textContent='Please update your phone or browser: this app needs iOS 16.4 or newer.';return}
   try{
     const get=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw Error(u+' '+r.status);return r.json()};
@@ -580,7 +671,7 @@ async function boot(){
     [SPOTS,table]=await Promise.all([get('spots.json'),get(`data/${info.folder}/spots.json`)]);
   }catch(e){console.error(e);info=null;$('note').textContent='The forecast did not load. Check your connection and reopen.';return}
   start=new Date(info.run);nowH=Math.min(FULL,Math.max(0,(Date.now()-start)/36e5));st.t=nowH;
-  $('note').textContent=nowH>30?`Forecast is ${Math.round(nowH/24)} days old`.replace('1 days','1 day'):`NOAA run: ${say(0)}`;
+  $('note').textContent=nowH>30?`Forecast is ${Math.round(nowH/24)} days old`.replace('1 days','1 day'):`Updated ${say((new Date(info.built)-start)/36e5,phone)}`;
   addMarks();const s=SPOTS.find(x=>x.name===keep('spot'))||SPOTS[0];st.lat=Math.max(-60,Math.min(60,s.lat-4));st.lon=wrap(s.lon-18);
   st.spot=s;setLayer(keep('layer')||'long');layout();
   const ro=new ResizeObserver(layout);ro.observe($('stage'));requestAnimationFrame(frame);

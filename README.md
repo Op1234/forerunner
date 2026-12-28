@@ -28,8 +28,11 @@ If step 6 shows a red cross, click the failed step, copy the last 20 or so lines
 - **Updates** are due around 05:43, 11:43, 17:43 and 23:43 UTC. GitHub sometimes starts them late.
 - **To update now:** Actions > Update forecast > Run workflow.
 - **To add a spot:** edit `site/spots.json`. `top: true` shows it before you zoom in. `face` is the
-  direction the beach looks out to sea, in degrees (270 is west). It's optional.
-- **Readings** are for the open sea near each spot, not the breaking wave.
+  direction the beach looks out to sea, in degrees (270 is west). It decides whether wind is called
+  onshore or offshore, so correct it here if a label looks wrong.
+  `zone` is its time zone.
+- **Readings** come from the nearest sea point in NOAA's model (usually within 25 km), not the breaking wave.
+- **Times** are the spot's own local time.
 - **Week two** of any forecast is an early outlook, and is faded in the chart.
 - **Public project:** anyone can see these files and open the address. There are no passwords or personal
   details in them.
