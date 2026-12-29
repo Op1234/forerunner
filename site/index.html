@@ -12,13 +12,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Forerunner">
-<meta name="theme-color" content="#141d33">
+<meta name="theme-color" content="#2d5b63">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#0a3238;--panel:#0d3c43;--line:#2b636a;--ink:#f3f7f2;--soft:#a9cbca;--hot:#ff7759}
+:root{color-scheme:light;--bg:#29545c;--panel:#f7f6f0;--line:#cfdcd8;--ink:#0d343a;--soft:#4d6a6d;--strip:#17484f;--hot:#ff7759;--sheet:200px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Familjen Grotesk",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Familjen Grotesk",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;padding:0 14px;border-radius:22px;touch-action:manipulation}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 [hidden]{display:none!important}
@@ -28,115 +28,166 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-he
 <body>
 
 <style>
-#stage{position:relative;flex:1;overflow:hidden}
+#stage{position:fixed;inset:0;overflow:hidden;color:#fff}
 #globe{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}
 #globe:active{cursor:grabbing}
-header{position:absolute;inset:0 0 auto;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 14px;pointer-events:none}
-#stage>header{background:linear-gradient(var(--bg) 20%,#0000);padding-bottom:28px}
-#stage>header p{color:var(--ink);opacity:.85}
-#layers{pointer-events:auto}
+#globe:focus-visible{outline-color:#fff}
+#stage>header{position:absolute;inset:0 0 auto;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 26px;pointer-events:none;background:linear-gradient(var(--bg) 35%,#0000)}
+#stage>header>*{pointer-events:auto}
 h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02em}
-header p{margin:3px 0 0;font-size:14px;color:var(--soft)}
-.solid{background:var(--ink);color:#0a3238;font-weight:600}
-#layers{display:inline-flex;margin-top:8px;background:var(--panel);border-radius:22px}
-#layers button{font-size:15px;padding:0 13px}
-#layers [aria-pressed=true]{background:var(--ink);color:#0a3238;font-weight:600}
+#note{margin:3px 0 0;font-size:14px}
+#plan{background:var(--panel);color:var(--ink);font-weight:600;white-space:nowrap}
 #marks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #marks>*{position:absolute;left:0;top:0;white-space:nowrap}
-.spot{pointer-events:none;width:44px;height:44px;margin:-22px;padding:0;font-size:14px;font-weight:500;text-align:left;text-shadow:0 1px 4px #06262b,0 0 2px #06262b}
-.spot::before{content:"";position:absolute;left:17px;top:17px;width:10px;height:10px;border-radius:50%;background:var(--ink);border:2px solid #06262b}
+.spot{pointer-events:none;width:44px;height:44px;margin:-22px;padding:0;font-size:14px;font-weight:500;text-align:left;text-shadow:0 0 2px #06262b,0 0 3px #06262b,0 0 5px #06262b,0 1px 8px #06262b}
+.spot::before{content:"";position:absolute;left:17px;top:17px;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #06262b}
 .spot span{position:absolute;left:32px;top:12px;display:none}
 .spot.tag span{display:block}
 .spot[aria-pressed=true]{font-weight:700;z-index:2}
-.spot[aria-pressed=true]::before{left:14px;top:14px;width:16px;height:16px;background:var(--hot);border-color:var(--ink)}
-#zoom{position:absolute;right:12px;bottom:12px;display:grid;gap:8px}
+.spot[aria-pressed=true]::before{left:14px;top:14px;width:16px;height:16px;background:var(--hot);border-color:#fff}
+#zoom,#legend,#toast{position:absolute;bottom:calc(var(--sheet) + 12px)}
+#zoom{right:12px;display:grid;gap:8px;color:var(--ink)}
 #zoom button{width:44px;padding:0;background:var(--panel);font-size:22px;line-height:1}
-#chop{position:absolute;left:12px;bottom:64px;background:var(--panel);font-size:15px;display:flex;align-items:center;gap:8px}
-#chop::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--mark)}
-#chop[aria-pressed=false]::before{background:none;box-shadow:inset 0 0 0 2px var(--soft)}
-#tools{position:absolute;left:12px;bottom:12px;display:flex;gap:8px}#tools button{background:var(--panel);font-size:15px}
-
+#legend{left:12px;width:192px;white-space:nowrap;padding:7px 14px 5px;border-radius:14px;background:var(--panel);color:var(--ink);font-size:13px;line-height:1.3;text-align:left;font-variant-numeric:tabular-nums}
+#legend b{display:block;font-weight:600}
+#legend .ramp{position:relative;display:block;height:9px;margin:4px 0 2px;border-radius:5px;overflow:hidden}
+#legend .ramp i{position:absolute;inset:0 auto 0 0;background:var(--panel);opacity:.8}
+#legend .nums{position:relative;display:block;height:17px}
+#legend .nums span{position:absolute;transform:translateX(-50%)}
+#legend .blue{display:flex;align-items:center;gap:7px;padding-top:3px}
+#legend .blue::before{content:"";flex:none;width:22px;height:9px;border-radius:5px;background:var(--mark)}
+#toast{left:12px;right:68px;margin:auto;width:fit-content;padding:9px 14px;border-radius:14px;background:var(--ink);color:#fff;font-size:15px;z-index:3}
 </style>
 <main id="stage">
   <canvas id="globe" tabindex="0" role="application" aria-label="Globe of swell period. Drag or use the arrow keys to turn it, plus and minus to zoom."></canvas>
   <div id="marks"></div>
-  <header>
-    <div><h1>Forerunner</h1><p id="note">Loading forecast</p>
-      <div id="layers" role="group" aria-label="Which swell to show"><button data-k="long">Longest</button><button data-k="s1">Swell 1</button><button data-k="s2">2</button><button data-k="s3">3</button></div></div>
-  </header>
-  <button id="chop" aria-pressed="false">Wind waves off</button>
-  <div id="tools"><button id="dir" aria-pressed="true">Direction on</button><button id="look"></button></div>
+  <header><div><h1>Forerunner</h1><p id="note">Loading the forecast</p></div></header>
+  <button id="legend" aria-label="Swell period colours. Open the filter"><b id="lname">Swell period</b><span class="ramp" id="lramp"><i id="ldim"></i></span><span class="nums" id="lnums"></span><span class="blue" id="lblue">Wind waves</span></button>
   <div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
+  <div id="toast" role="status" hidden></div>
 </main>
 
 <style>
-#deck{background:var(--panel);padding:12px 16px max(14px,env(safe-area-inset-bottom,0px));display:grid;gap:12px}
-#place{display:grid;gap:5px}
-.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-#place h2{margin:0;flex:1}
-#find{margin-block:-8px;display:flex;align-items:center;max-width:100%;padding:0;font-size:17px;font-weight:600;border-radius:8px;text-align:left}
+#deck{position:fixed;inset:auto 0 0;background:var(--panel);border-radius:22px 22px 0 0;box-shadow:0 -4px 24px #0a2a3040;padding-bottom:env(safe-area-inset-bottom,0px)}
+#peek{padding:0 16px 10px}
+#peek,#peek *{touch-action:none}
+/* Readings redraw while playing: keep the finger on their container, or the swipe is lost */
+#deck button *,.stat *,#graph *{pointer-events:none}
+#grip{display:block;width:100%;height:22px;min-height:22px;padding:0;border-radius:8px}
+#grip::before{content:"";display:block;width:42px;height:5px;margin:auto;border-radius:3px;background:var(--line);filter:brightness(.85)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;height:30px}
+.top h2{margin:0;flex:1}
+#find{margin-block:-8px;display:flex;align-items:center;max-width:100%;padding:0;font-size:20px;font-weight:700;border-radius:8px;text-align:left}
 #name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #find::after{content:"";flex:none;width:8px;height:8px;margin:0 4px 4px 10px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
-#now{font-size:30px;line-height:1;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
-#now small{font-size:15px;font-weight:500;letter-spacing:0;color:var(--soft)}
-.sea{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;height:24px;white-space:nowrap}
-#why{display:flex;align-items:center;gap:7px;margin:-10px -6px -10px auto;padding:0 6px;font-weight:600}
-#why i{display:grid;place-items:center;width:20px;height:20px;border:1.5px solid var(--soft);border-radius:50%;font-size:13px;line-height:1;font-style:normal}
-#also{margin:0;font-size:14px;line-height:1.35;color:var(--soft);min-height:38px}
-#news{margin:0;font-size:15px;color:var(--soft);min-height:21px}
-.graph{position:relative;padding-bottom:38px;min-width:0}
-#chart{display:block;width:100%;height:60px;cursor:ew-resize;overflow:visible;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:#0000;outline-offset:6px;border-radius:4px}
-#clock{position:absolute;left:0;bottom:0;padding:4px 11px;border-radius:14px;background:var(--ink);color:#0a3238;font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;pointer-events:none}
-.play{display:grid;grid-template-columns:48px 1fr;gap:16px;align-items:start;margin-top:4px}
-#play{margin-top:6px;width:48px;height:48px;padding:0;border-radius:50%;background:var(--ink);color:#0a3238;display:grid;place-items:center}
+#which{margin:-8px -10px -8px 0;padding:0 10px;font-size:15px;color:var(--soft);white-space:nowrap}
+.stats{display:grid;grid-template-columns:1.1fr 1fr;gap:12px;margin:0;padding:2px 0 12px}
+.stat{line-height:1.2;white-space:nowrap}
+.stat .big{display:flex;align-items:baseline;gap:7px;font-size:27px;font-weight:700;letter-spacing:-.02em}
+.stat .big em{font-style:normal;font-size:21px;font-weight:600}
+.stat .chopline{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:15px}.stat .chopline.swell::before{background:var(--soft)!important}.stat .chopline::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--mark)}
+.stat small{display:block;font-size:15px;color:var(--soft)}
+.arrow{flex:none;align-self:center;width:20px;height:20px;fill:currentColor}
+.play{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:start}
+#play{width:48px;height:48px;padding:0;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center}
 #play svg{width:20px;height:20px;fill:currentColor}
-#speed{display:block;width:48px;min-height:44px;padding:0;font-size:15px;font-weight:600;color:var(--soft)}
-#tall{appearance:none;-webkit-appearance:none;width:100%;height:32px;margin:0;background:none;cursor:pointer;display:block}
+.graph{position:relative;cursor:ew-resize;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:#0000}
+#chart{display:block;width:100%;height:48px;overflow:visible;background:var(--strip);border-radius:8px;outline-offset:3px}
+#days{position:relative;height:30px;overflow:hidden;overflow:clip;font-size:14px;color:var(--soft)}
+#names{position:absolute;inset:0;width:228.571%}
+#days span{position:absolute;top:7px;line-height:20px;transform:translateX(-50%)}
+#clock{position:absolute;left:0;bottom:0;padding:2px 11px;border-radius:14px;background:var(--ink);color:#fff;font-size:15px;line-height:22px;font-weight:600;white-space:nowrap;pointer-events:none}
+#head2,#line{overflow:hidden;overflow:clip;transition:height .28s cubic-bezier(.2,.8,.3,1),opacity .2s}
+#line{display:block;width:100%;height:0;min-height:0;padding:0;border-radius:6px;text-align:left;font-size:16px;line-height:28px;white-space:nowrap;text-overflow:ellipsis;letter-spacing:-.01em;opacity:0;visibility:hidden}
+#line b{font-weight:700}#line b+b{font-size:18px}
+.mini #line{visibility:visible}
+#deck.drag :is(#head2,#line,#more){transition:none}
+#more{height:0;overflow:hidden auto;overscroll-behavior:contain;transition:height .28s cubic-bezier(.2,.8,.3,1);visibility:hidden}
+#more.show{visibility:visible}
+.row{border-top:1px solid var(--line)}
+.row>button{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:0 16px;border-radius:0;text-align:left;font-weight:600}
+.row>button span{margin-left:auto;font-weight:400;color:var(--soft);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row>button::after{content:"";flex:none;width:8px;height:8px;margin-top:-4px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+.row>button[aria-expanded=true]::after{transform:rotate(225deg);margin-top:4px}
+.row>button:focus-visible{outline-offset:-3px}
+.in{padding:0 16px 16px}
+.in p{margin:0 0 10px;font-size:15px;color:var(--soft)}
+.pick{display:grid;grid-template-columns:22px 1fr auto 20px 46px;gap:8px;align-items:center;width:100%;min-height:46px;padding:0 10px 0 6px;border-radius:12px;text-align:left;font-variant-numeric:tabular-nums}
+.pick b{font-weight:600}.pick small{font-size:15px;color:var(--soft)}
+.pick::before{content:"";box-sizing:border-box;width:20px;height:20px;border:2px solid var(--soft);border-radius:50%}
+.pick[aria-checked=true]{background:#e2ebe7}
+.pick[aria-checked=true]::before{border:6px solid var(--ink)}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:46px;padding:0 10px 0 6px;text-align:left;border-radius:12px;font-weight:600}
+.toggle small{font-size:15px;font-weight:400;color:var(--soft);margin-left:auto}
+.toggle::after{content:"";flex:none;width:44px;height:26px;border-radius:13px;background:radial-gradient(circle at 13px 13px,#fff 9.5px,#0000 10px) #8ba1a2}
+.toggle[aria-checked=true]::after{background:radial-gradient(circle at 31px 13px,#fff 9.5px,#0000 10px) var(--ink)}
+.seg{display:flex;background:#e2ebe7;border-radius:22px;margin:4px 0}
+.seg button{flex:1;padding:0 8px;font-size:15px}
+.seg [aria-pressed=true]{background:var(--ink);color:#fff;font-weight:600}
+.four{margin-bottom:14px}.four button{padding:0 4px}p.sl{margin:0!important;color:var(--ink)!important}
+.hint{margin:10px 6px 2px!important}
+.jump{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:0 10px 0 6px;text-align:left;border-radius:12px}
+.jump i{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px #0d343a40}
+.jump{white-space:nowrap}.jump b{min-width:34px}.jump span{margin-left:auto;color:var(--soft)}
+.sl{display:block;font-weight:600;font-size:15px}
+#tall{appearance:none;-webkit-appearance:none;width:100%;height:36px;margin:0;background:none;cursor:pointer;display:block}
 #tall::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
 #tall::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
-#tall::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--ink);border:0}
-#tall::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--ink);border:0}
-#key{padding-inline:4px}
-#lowtext{font-size:15px;font-weight:600}
-.filters{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#hbtn{font-size:15px;padding:0 0 0 12px;color:var(--soft);white-space:nowrap}
-#hbtn::after{content:"";display:inline-block;width:7px;height:7px;margin:0 3px 3px 8px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
-#hbtn[aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:-1px}
-#hbtn.on{color:var(--ink);font-weight:600}
-#hrow{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;font-size:15px;color:var(--soft);padding-bottom:4px}
-.bar{position:relative;height:36px}
-#scale{position:absolute;inset:11px 0;border-radius:7px;overflow:hidden}
+#tall::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:var(--ink);border:0}
+#tall::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--ink);border:0}
+.bar{position:relative;height:38px;margin-inline:4px}
+#scale{position:absolute;inset:12px 0;border-radius:7px;overflow:hidden}
 #dim{height:100%;width:0;background:var(--panel);opacity:.78}
-#low{appearance:none;-webkit-appearance:none;position:absolute;left:-13px;width:calc(100% + 26px);height:36px;margin:0;background:none;cursor:pointer}
-#low::-webkit-slider-runnable-track{background:none;height:36px}
+#low{appearance:none;-webkit-appearance:none;position:absolute;left:-13px;width:calc(100% + 26px);height:38px;margin:0;background:none;cursor:pointer}
+#low::-webkit-slider-runnable-track{background:none;height:38px}
 #low::-moz-range-track{background:none}
-#low::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:5px;border-radius:50%;background:#0000;border:5px solid var(--ink);box-shadow:0 0 0 2px var(--panel)}
-#low::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#0000;border:5px solid var(--ink);box-shadow:0 0 0 2px var(--panel)}
-#ticks{position:relative;height:18px;margin-top:3px;font-size:13px;color:var(--soft)}
-#src{margin:6px 0 0;font-size:13px;line-height:1.3;color:var(--soft)}
+#low::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:6px;border-radius:50%;background:#0000;border:6px solid var(--ink);box-shadow:0 0 0 2px var(--panel)}
+#low::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#0000;border:6px solid var(--ink);box-shadow:0 0 0 2px var(--panel)}
+#ticks{position:relative;height:18px;margin:0 4px 14px;font-size:14px;color:var(--soft)}
 #ticks span{position:absolute;transform:translateX(-50%)}
-@media(min-width:820px){#deck{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:36px;padding-inline:24px}#side{align-self:center}}
-@media(max-height:620px){#ticks,#src{display:none}}
+#why{border:2px solid var(--line);font-weight:600;font-size:15px}
+@media(min-width:820px){#deck{inset:auto auto 16px 16px;width:400px;border-radius:22px}#legend,#zoom,#toast{bottom:16px}#legend{left:432px}#toast{left:432px;right:auto;bottom:130px}}
 </style>
 <section id="deck" aria-label="Forecast">
-  <div id="place">
-    <div class="top"><h2><button id="find" aria-haspopup="dialog"><span id="name"></span></button></h2><div id="now"></div></div>
-    <div class="sea"><span id="sea"></span><button id="why" aria-haspopup="dialog" aria-label="What are swell and wind waves?"><span id="kind"></span><i>?</i></button></div>
-    <p id="also"></p><p id="news"></p>
+  <div id="peek">
+    <div id="pull">
+      <button id="grip" aria-expanded="false" aria-controls="more" aria-label="Show all details and options"></button>
+      <button id="line"></button>
+      <div id="head2"><div class="top"><h2><button id="find" aria-haspopup="dialog"><span id="name"></span></button></h2><button id="which"></button></div>
+      <div class="stats"><div class="stat" id="now"></div><div class="stat" id="sea"></div></div></div>
+    </div>
     <div class="play">
-      <div><button id="play" aria-label="Play forecast"></button><button id="speed"></button></div>
-      <div class="graph"><svg id="chart" tabindex="0" role="slider" aria-label="Forecast time. Drag across the bars, or use the arrow keys." aria-valuemin="0" aria-valuemax="384"></svg><div id="clock"></div></div>
+      <button id="play" aria-label="Play forecast"></button>
+      <div class="graph" id="graph"><svg id="chart" tabindex="0" role="slider" aria-label="Forecast time. Drag across the bars, or use the arrow keys." aria-valuemin="0" aria-valuemax="384"></svg><div id="days" aria-hidden="true"><div id="names"></div></div><div id="clock"></div></div>
     </div>
   </div>
-  <div id="side">
-    <div id="key"><div class="filters"><label for="low" id="lowtext"></label><button id="hbtn" aria-expanded="false" aria-controls="hrow"></button></div><div id="hrow" hidden><label for="tall">Minimum height</label><input id="tall" type="range" min="0" max="6" step="0.5" value="0"></div><div class="bar"><div id="scale"><div id="dim"></div></div><input id="low" type="range" min="4" max="22" step="1" value="10"></div><div id="ticks"></div></div>
-    <p id="src">Made from NOAA's GFS wave forecast. Not affiliated with NOAA. Not for safety decisions.</p>
-  </div>
+  <div id="more"><div id="rows">
+    <div class="row"><button data-r="waves">Waves<span id="s-waves"></span></button><div class="in" id="r-waves" hidden>
+      <div role="radiogroup" aria-label="Which swell to show on the map" id="layers"></div>
+      <button class="toggle" id="chop" role="switch">Wind waves<small id="s-chop"></small></button>
+    </div></div>
+    <div class="row"><button data-r="ahead">Longest ahead<span id="s-ahead"></span></button><div class="in" id="r-ahead" hidden></div></div>
+    <div class="row"><button data-r="marks">Direction<span id="s-marks"></span></button><div class="in" id="r-marks" hidden>
+      <p class="sl" id="swellmarks-l">Swell</p><div class="seg four" id="swellmarks" role="group" aria-labelledby="swellmarks-l"><button data-k="off">Off</button><button data-k="streaks">Streaks</button><button data-k="symbols">Symbols</button></div>
+      <p class="sl" id="windmarks-l">Wind waves</p><div class="seg four" id="windmarks" role="group" aria-labelledby="windmarks-l"><button data-k="off">Off</button><button data-k="streaks">Streaks</button><button data-k="symbols">Symbols</button></div>
+      <button class="toggle" id="patch" role="switch">Blue patch under wind waves</button>
+      <p class="hint" id="nearhint"></p></div></div>
+    <div class="row"><button data-r="filter">Filter<span id="s-filter"></span></button><div class="in" id="r-filter" hidden>
+      <label class="sl" for="low" id="lowtext"></label><div class="bar"><div id="scale"><div id="dim"></div></div><input id="low" type="range" min="4" max="22" step="1" value="10"></div><div id="ticks"></div>
+      <label class="sl" for="tall" id="talltext"></label><input id="tall" type="range" min="0" max="6" step="0.5" value="0"></div></div>
+    <div class="row"><button data-r="look">Map look<span id="s-look"></span></button><div class="in" id="r-look" hidden>
+      <div class="seg" id="looks" role="group" aria-label="Colour style"><button data-k="reef">Reef</button><button data-k="steps">Stepped</button><button data-k="glow">Glow</button></div>
+      <div class="seg" id="speeds" role="group" aria-label="Animation speed"><button data-k="1">Normal speed</button><button data-k="2">Fast</button></div></div></div>
+    <div class="row"><button data-r="about">About<span id="s-about"></span></button><div class="in" id="r-about" hidden>
+      <p>Swell, wind waves and wind come from NOAA's GFS wave forecast, read at the nearest sea point to each spot. Open-ocean swell: you know your break. Forecasts more than a week ahead are an early outlook.</p>
+      <p>Not affiliated with NOAA. Not for safety decisions.</p>
+      <button id="why" aria-haspopup="dialog">Swell or wind waves?</button></div></div>
+  </div></div>
 </section>
 
 <style>
-dialog{border:0;border-radius:20px;padding:24px;width:min(420px,calc(100vw - 32px));background:var(--ink);color:#0a3238}
-dialog::backdrop{background:#041a1ecc}
+dialog{border:0;border-radius:20px;padding:24px;width:min(420px,calc(100vw - 32px));background:#f7f6f0;color:#0a3238}
+dialog::backdrop{background:#0a2a30b0}
 dialog h2{margin:0 0 6px;font-size:32px;line-height:1.05;letter-spacing:-.02em}
 dialog p{margin:0 0 16px}
 dialog label{display:flex;justify-content:space-between;align-items:center;gap:12px;border:2px solid #b8cfcc;border-radius:14px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
@@ -148,10 +199,11 @@ dialog button{width:100%}
 dialog .go{background:var(--hot);color:#2a0d06;font-weight:700;margin-top:6px}
 dialog .fine{font-size:14px;margin:12px 0 4px;text-align:center}
 </style>
+
 <style>
 #finder{padding:20px 0 0;height:min(720px,calc(100dvh - 48px));overflow:hidden}
 #finder[open]{display:flex;flex-direction:column}
-#finder header{position:static;display:grid;grid-template-columns:1fr auto;gap:10px;padding:0 20px 12px;pointer-events:auto}
+#finder header{display:grid;grid-template-columns:1fr auto;gap:10px;padding:0 20px 12px;pointer-events:auto}
 #finder h2{font-size:26px;align-self:center;margin:0}
 #finder #shut{width:auto;padding:0 6px;font-weight:600}
 #finder input{position:static;opacity:1;grid-column:1/-1;width:100%;height:46px;padding:0 14px;font:inherit;font-size:16px;color:#0a3238;background:#fff;border:2px solid #b8cfcc;border-radius:12px}
@@ -196,13 +248,13 @@ let SPOTS=[]; /* loaded from spots.json: add your own there */
 
 /* Period colours: cool short swell, hot long swell */
 const THEMES={
- reef:{css:['#0a3238','#0d3c43','#2b636a','#a9cbca'],base:[.03,.21,.25],sky:[.022,.135,.155,.07,.27,.29],air:[.32,.62,.58],
+ reef:{css:['#2d5b63','#f7f6f0','#cfdcd8','#4d6a6d','#0d343a','#17484f'],base:[.03,.21,.25],sky:[.176,.357,.388,.42,.64,.64],air:[.45,.72,.68],
   ramp:[[4,'#0c4a55'],[8,'#12808a'],[10.5,'#35b5ad'],[12.5,'#a6dfc0'],[14,'#fbe39a'],[16,'#ff9f5a'],[18,'#f0503f'],[20,'#c22a6e'],[22,'#f2b3e0']]},
  /* solid 2-second bands: each colour starts at its number */
- steps:{step:true,css:['#17303a','#1d3b46','#3f626e','#b3c8ce'],base:[.06,.2,.3],sky:[.05,.13,.16,.12,.26,.31],air:[.4,.58,.64],
+ steps:{step:true,css:['#365664','#f5f6f6','#cfd8dc','#4f646d','#16303a','#234450'],base:[.06,.2,.3],sky:[.212,.337,.392,.47,.62,.69],air:[.5,.68,.74],
   ramp:[[4,'#3a4fa8'],[6,'#2f7fd6'],[8,'#27b7d9'],[10,'#2fae68'],[12,'#a9d238'],[14,'#ffdd33'],[16,'#ff9020'],[18,'#e5332c'],[20,'#b3208f']]},
  /* smooth, luminous, on a night-blue ground */
- glow:{css:['#141d33','#1b2742','#3a4a70','#aebbd8'],base:[.05,.1,.2],sky:[.045,.07,.14,.11,.16,.29],air:[.36,.5,.85],
+ glow:{css:['#38436f','#f6f5f9','#d5d6e3','#565c78','#1b2340','#222c50'],base:[.05,.1,.2],sky:[.22,.263,.435,.5,.56,.8],air:[.5,.62,.95],
   ramp:[[4,'#163a66'],[8,'#1f62ad'],[11,'#3f9bea'],[13,'#8b80f2'],[15,'#d463cf'],[17,'#ff6d80'],[19,'#ffac4c'],[22,'#fff0a6']]}};
 let look='reef',RAMP=THEMES.reef.ramp;
 const hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
@@ -213,8 +265,8 @@ function colour(t){
   return hex(RAMP.at(-1)[1]);
 }
 const pct=t=>(t-4)/18*100;
-const paintKey=()=>{$('scale').style.background='linear-gradient(90deg,'+RAMP.map(([t,c],i)=>c+' '+pct(t)+'%'+(THEMES[look].step?' '+pct(RAMP[i+1]?.[0]??22)+'%':'')).join()+')'};
-$('ticks').innerHTML=[6,10,14,18,21].map(t=>`<span style="left:${pct(t)}%">${t}s</span>`).join('');
+const paintKey=()=>{$('scale').style.background=$('lramp').style.background='linear-gradient(90deg,'+RAMP.map(([t,c],i)=>c+' '+pct(t)+'%'+(THEMES[look].step?' '+pct(RAMP[i+1]?.[0]??22)+'%':'')).join()+')'};
+$('ticks').innerHTML=$('lnums').innerHTML=[6,10,14,18,21].map(t=>`<span style="left:${pct(t)}%">${t}s</span>`).join('');
 
 /* ---- Coastlines: decode the packed map, paint land masks ---- */
 function rings(){
@@ -269,7 +321,7 @@ function sample(lat,lon,t){
   return{T:m('T'),H:m('H'),x,y,from:(Math.atan2(-x,-y)/RAD+360)%360};
 }
 /* Wind waves have their own frames, fetched only while they are switched on */
-let chop=false,gust=[];const gustAsked=new Set();
+let gust=[];const gustAsked=new Set();
 function gustAt(lat,lon,t){
   const k=frameAt(t),f=t/GAP-k;if(!gust[k]||!gust[k+1])return null;
   const A=look1(gust[k],lat,lon),B=look1(gust[k+1],lat,lon),p=A?(1-f)*A.w*A.H:0,q=B?f*B.w*B.H:0,H=p+q;if(H<.05)return null;
@@ -338,7 +390,7 @@ void main(){
  o=vec4(v.x/25.,min(1.,v.y/12.),min(1.,w),1);
 }`;
 /* pass 2: the globe */
-const GLOBE=HEAD+`uniform sampler2D field,land,ramp,gust0,gust1;uniform vec2 mid,view;uniform float R,low,tall,blow,when;uniform vec3 mark;uniform vec3 base,sky0,sky1,air;
+const GLOBE=HEAD+`uniform sampler2D field,land,ramp,gust0,gust1;uniform vec2 mid,view;uniform float R,low,tall,blow,when;uniform vec3 mark,deep;uniform vec3 base,sky0,sky1,air;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){
  vec2 q=(gl_FragCoord.xy-mid)/R;float r=length(q);
@@ -359,28 +411,43 @@ void main(){
  /* wind waves: a contrasting tint over the swell, stronger where they are bigger */
  float north=(80.-(.5-uv.y)*180.)/160.;
  if(blow>0.&&north>0.&&north<1.){vec2 g=vec2(uv.x,north);float w=mix(texture(gust0,g).r,texture(gust1,g).r,when)*12.75;
-  c=mix(c,mark,blow*smoothstep(.5,2.,w)*(.28+.4*smoothstep(1.,4.,w))*(1.+.55*(1.-smoothstep(.1,.6,max(c.r,max(c.g,c.b))))));}
+  c=mix(c,mix(mark,deep,smoothstep(1.4,4.5,w)),blow*smoothstep(.8,2.4,w)*(.3+.42*smoothstep(1.2,4.5,w)));}
  float lod=log2(max(1.,2048./(2.*PI*R*max(z,.3))));
  float L=textureLod(land,uv,lod).r,near=textureLod(land,uv,4.5).r;
  L=smoothstep(.35,.65,L);
- vec3 earth=mix(vec3(.115,.165,.165),vec3(.2,.245,.23),near);
+ vec3 earth=mix(vec3(.6,.52,.41),vec3(.75,.66,.53),near);
  c=mix(c,earth,L);
  float light=.66+.46*clamp(dot(vec3(q,z),normalize(vec3(-.45,.55,.8))),0.,1.);
  c*=light;c+=air*.7*pow(1.-z,3.)*.55;
  o=vec4(mix(c,sky,smoothstep(1.-1.6/R,1.,r)),1);
 }`;
-/* pass 3: direction. Thin streaks glide the way the swell is heading: bright head, fading tail */
+/* pass 3: direction, drawn as streaks or as weather-chart symbols */
 const CREST=`#version 300 es
 precision highp float;
-layout(location=0) in vec4 a;layout(location=1) in vec4 b; /* x, y, heading x, heading y | length, alpha, 1 for wind waves */
-uniform vec2 size;uniform float dpr;out vec2 v;out float w;out float kind;
-void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.,n=a.zw,m=vec2(-n.y,n.x);
- vec2 p=(a.xy+n*(c.x*.5-.5)*b.x+m*c.y*(b.z>.5?2.7:2.2))*dpr;kind=b.z;v=c;w=b.y;gl_Position=vec4(p/size*2.-1.,0,1);}`;
+layout(location=0) in vec4 a;layout(location=1) in vec4 b; /* x, y, heading x, heading y | length or gap in pixels, alpha, kind, strength */
+uniform vec2 size;uniform float dpr;out vec2 v;out vec2 q;out float w;out float gap;out vec2 kind;
+void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.,n=a.zw,m=vec2(-n.y,n.x);float wind=mod(b.z,2.);
+ if(b.z<1.5)q=vec2((c.x*.5-.5)*b.x,c.y*(wind>.5?2.5+1.7*b.w:2.2));
+ else if(b.z<3.5){float A=wind>.5?7.+2.*b.w:10.+b.x*1.15;q=vec2(mix(-2.*b.x-A*.45-5.,4.,c.x*.5+.5),c.y*(A+3.));}
+ else q=vec2(mix(-b.x-6.,6.,c.x*.5+.5),c.y*13.);
+ float s=b.z>3.5?.42:1.; /* symbols are drawn small */
+ vec2 p=(a.xy+(n*q.x+m*q.y)*s)*dpr;kind=vec2(b.z,b.w);gap=b.x;v=c;w=b.y;gl_Position=vec4(p/size*2.-1.,0,1);}`;
 const CRESTF=`#version 300 es
-precision highp float;in vec2 v;in float w;in float kind;uniform vec3 dash;out vec4 o;
-void main(){float x=v.x*.5+.5;float a=w*x*x*smoothstep(1.,.93,x)*smoothstep(1.,.15,abs(v.y)/(.35+.65*x));
- /* white: swell. Otherwise: wind waves */
- o=vec4((kind>.5?dash:vec3(1.,.99,.96))*a,a);}`;
+precision highp float;in vec2 v;in vec2 q;in float w;in float gap;in vec2 kind;uniform vec3 dash,dash2;out vec4 o;
+float seg(vec2 p,vec2 a,vec2 b){p-=a;b-=a;return length(p-b*clamp(dot(p,b)/dot(b,b),0.,1.));}
+void main(){bool wind=mod(kind.x,2.)>.5;vec3 col=wind?mix(dash,dash2,kind.y):vec3(1.,.99,.96); /* white: swell. Otherwise: wind waves */
+ if(kind.x<1.5){float x=v.x*.5+.5,a=w*x*x*smoothstep(1.,.93,x)*smoothstep(1.,.15,abs(v.y)/(.35+.65*x));o=vec4(col*a,a);return;}
+ float line=0.,shade=0.;
+ if(kind.x<3.5){ /* a set of three bowed crests, the leader boldest, each with a shadow behind it. The gap is the period */
+  float A=wind?7.+2.*kind.y:10.+gap*1.15,s=q.y/A,ends=smoothstep(1.,.55,abs(s));
+  for(int k=0;k<3;k++){float u=q.x+float(k)*gap+A*.42*s*s,t=(wind?1.:1.5)-.25*float(k),f=1.-.24*float(k);
+   line=max(line,f*ends*smoothstep(t+.7,t-.5,abs(u)));shade=max(shade,f*ends*.5*smoothstep(t+3.2,t,abs(u+1.8)));}
+ }else{ /* chart symbol: a wavy arrow for swell, a straight one for wind waves */
+  float L=gap,wl=10.+kind.y*12.,k=6.2832/wl,amp=wind?0.:4.4*smoothstep(-6.,-12.,q.x)*smoothstep(-L,-L+3.,q.x);
+  float y=amp*sin(k*(q.x+L)),d=q.x<-L?length(q-vec2(-L,0)):q.x>0.?length(q):abs(q.y-y)/sqrt(1.+pow(amp*k*cos(k*(q.x+L)),2.));
+  d=min(d,min(seg(q,vec2(0),vec2(-7.,6.)),seg(q,vec2(0),vec2(-7.,-6.))));
+  line=smoothstep(2.5,1.1,d);shade=.6*smoothstep(5.,1.8,d);}
+ line*=w;shade*=w*(1.-line);o=vec4(col*line+vec3(.02,.1,.13)*shade,line+shade);}`;
 let pair=[],gustTex=[],gustHeld=[null,null],held2=[null,null],fieldTex,ready=false,U={},fbo;const FW=1440,FH=720;let crestVAO,crestBuf;
 function prog(fs,vs=VS){const p=gl.createProgram();for(const [k,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(k);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)&&!gl.isContextLost())throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
   gl.linkProgram(p);return new Proxy({p},{get:(o,k)=>k in o?o[k]:o[k]=gl.getUniformLocation(p,k)})}
@@ -407,27 +474,47 @@ function setup(){
 function tint(){
   if(!ready)return;const h=THEMES[look],rp=new Uint8Array(512*4);for(let i=0;i<512;i++)rp.set([...colour(4+(i+.5)/512*18),255],i*4);
   gl.activeTexture(gl.TEXTURE3);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,1,gl.RGBA,gl.UNSIGNED_BYTE,rp);
-  gl.useProgram(U.g.p);gl.uniform3fv(U.g.base,h.base);gl.uniform3fv(U.g.sky0,h.sky.slice(0,3));gl.uniform3fv(U.g.sky1,h.sky.slice(3));gl.uniform3fv(U.g.air,h.air);gl.uniform3fv(U.g.mark,MARK[look]);
+  gl.useProgram(U.g.p);gl.uniform3fv(U.g.base,h.base);gl.uniform3fv(U.g.sky0,h.sky.slice(0,3));gl.uniform3fv(U.g.sky1,h.sky.slice(3));gl.uniform3fv(U.g.air,h.air);gl.uniform3fv(U.g.mark,WAVE[look].patch);gl.uniform3fv(U.g.deep,WAVE[look].deep);
 }
-/* Wind waves: tint for each style, then the colour of their streaks */
-const MARK={reef:[.05,.3,1],steps:[1,1,1],glow:[.72,1,.3]},DASH={reef:[.86,1,.22],steps:[.02,.05,.13],glow:[.02,.05,.13]};
+/* How direction is drawn, chosen separately for swell and for wind waves: off, streaks, crests or symbols */
+const STYLES={off:'off',streaks:'streaks',symbols:'symbols'};
+let chop=false,windStyle='symbols',patch=false,swellStyle='symbols';
+const WAVE={reef:{patch:[.12,.42,1],deep:[.02,.12,.66],patchDash:[[.42,.72,1],[.66,.9,1]],streaksDash:[[.5,.76,1],[.14,.38,1]]},
+ steps:{patch:[.2,.22,.45],deep:[.07,.07,.22],patchDash:[[.66,.7,.95],[.85,.88,1]],streaksDash:[[.42,.44,.7],[.05,.05,.2]]},
+ glow:{patch:[.72,1,.3],deep:[.3,.72,.02],patchDash:[[.82,1,.5],[.93,1,.7]],streaksDash:[[.84,1,.55],[.5,.95,.05]]}};
+const keepIt=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+/* Direction marks only come in close to a coast, so the whole-ocean view stays clean. 0 hidden, 1 fully shown */
+const NEAR=[3.1,4.1],near=()=>smooth(NEAR[0],NEAR[1],st.zoom);let wasNear=null;
+function nearText(){const n=st.zoom>=(NEAR[0]+NEAR[1])/2;if(n===wasNear)return;wasNear=n;$('nearhint').textContent=n?'Direction shows at this zoom.':'Direction shows once you zoom in.';$('lblue').textContent=n||patch?'Wind waves':'Wind waves: zoom in'}
+const press4=(id,k)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',b.dataset.k===k)};
+function marksText(){const w=chop?windStyle:'off',cap=x=>x[0].toUpperCase()+x.slice(1);$('s-marks').textContent=swellStyle===w?cap(w):swellStyle==='off'?`Wind waves: ${w}`:w==='off'?`Swell: ${swellStyle}`:`Swell ${swellStyle}, wind ${w}`}
+function setSwellStyle(k){swellStyle=STYLES[k]||'symbols';press4('swellmarks',swellStyle);keepIt('swellmark',swellStyle);for(const c of riders){c.life=0;c.v=null}marksText()}
+function setChop(v,k){chop=v;if(k&&k!=='off'&&STYLES[k])windStyle=k;for(const c of caps){c.life=0;c.v=null}
+  $('chop').setAttribute('aria-checked',v);press4('windmarks',v?windStyle:'off');$('patch').hidden=!v;$('lblue').hidden=!v;
+  keepIt('windwaves',v?'on':'off');keepIt('windmark',windStyle);marksText();fit();layout();pump()}
+function setPatch(v){patch=v;wasNear=null;$('patch').setAttribute('aria-checked',v);keepIt('bluepatch',v?'on':'off')}
+$('chop').onclick=()=>setChop(!chop);$('patch').onclick=()=>setPatch(!patch);
+$('swellmarks').onclick=e=>{const k=e.target.dataset.k;if(k)setSwellStyle(k)};
+$('windmarks').onclick=e=>{const k=e.target.dataset.k;if(k)setChop(k!=='off',k)};
 function setLook(k){
   if(!THEMES[k])k='reef';look=k;RAMP=THEMES[k].ramp;
-  ['--bg','--panel','--line','--soft'].forEach((v,i)=>document.documentElement.style.setProperty(v,THEMES[k].css[i]));
-  document.documentElement.style.setProperty('--mark',`rgb(${MARK[k].map(x=>x*255)})`);
-  $('look').textContent={reef:'Reef',steps:'Stepped',glow:'Glow'}[k];
+  ['--bg','--panel','--line','--soft','--ink','--strip'].forEach((v,i)=>document.documentElement.style.setProperty(v,THEMES[k].css[i]));
+  document.documentElement.style.setProperty('--mark',`rgb(${WAVE[k].patch.map(x=>x*255)})`);for(const b of $('looks').children)b.setAttribute('aria-pressed',b.dataset.k===k);
   try{localStorage.setItem('look',k)}catch{}
-  paintKey();tint();chart();
+  $('s-look').textContent={reef:'Reef',steps:'Stepped',glow:'Glow'}[k];
+  paintKey();tint();chart();details();
 }
 
 /* ---- State ---- */
 let start=new Date(),nowH=0;
-const RATE=1.875; /* forecast hours per second at 1x */
-const st={t:0,speed:1,lon:-28,lat:36,zoom:1,low:10,tall:0,dir:true,play:!calm,spot:null};
+const RATE=()=>1.4*st.speed; /* forecast hours per second */
+const st={t:0,speed:1,lon:-28,lat:36,zoom:innerWidth<700?1.35:1,low:10,tall:0,play:!calm,spot:null};
 let busy=[],W=1,Hh=1,R=1,dpr=1,drawn=-1,vx=calm?0:-.02,vy=0,held=false,touched=false,fade=0,blow=0,tallNow=-1,last=0;
-function layout(){const b=$('stage').getBoundingClientRect();W=b.width;Hh=b.height;dpr=Math.min(2,devicePixelRatio||1);cv.width=W*dpr;cv.height=Hh*dpr;
-  busy=['note','layers','tools','chop','zoom'].map(i=>{const r=$(i).getBoundingClientRect();return[r.left-b.left-6,r.top-b.top-6,r.right-b.left+6,r.bottom-b.top+6]});chart()}
-const radius=()=>Math.min(W*.47,Hh*.42)*st.zoom, midY=()=>Hh*.55;
+let sheetH=200,lift=200,peekH=200; /* sheetH: how much of the map the panel covers now. lift: the same, eased */
+const wide=matchMedia('(min-width:820px)');
+function layout(){const b=$('stage').getBoundingClientRect();W=b.width;Hh=b.height;dpr=Math.min(2,devicePixelRatio||1);const w=Math.round(W*dpr),h=Math.round(Hh*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  busy=['note','legend','zoom','deck'].map(i=>{const r=$(i).getBoundingClientRect();return[r.left-6,r.top-6,r.right+6,r.bottom+6]})}
+const radius=()=>Math.min(W*.47,(Hh-(wide.matches?0:peekH))*.42)*st.zoom, midY=()=>(Hh-lift)*.55;
 function project(lat,lon){const p=lat*RAD,l=(lon-st.lon)*RAD,v=st.lat*RAD;
   return{x:W/2+R*Math.cos(p)*Math.sin(l),y:midY()-R*(Math.sin(p)*Math.cos(v)-Math.cos(p)*Math.sin(v)*Math.cos(l)),z:Math.sin(p)*Math.sin(v)+Math.cos(p)*Math.cos(v)*Math.cos(l)}}
 function unproject(x,y){const a=(x-W/2)/R,b=(midY()-y)/R,r=a*a+b*b;if(r>=1)return;const z=Math.sqrt(1-r),v=st.lat*RAD;
@@ -445,7 +532,7 @@ function declutter(){
   const dots=[],tags=[],names=W>680||st.zoom>1.5;
   for(const s of [st.spot,...ORDER]){if(s===pin||dots.includes(s))continue;
     const p=project(s.lat,s.lon),me=s===st.spot;
-    s.on=p.z>.15&&p.x>-10&&p.x<W+10&&p.y>-10&&p.y<Hh+10&&(me||s.top||st.zoom>=1.7)&&(me||!dots.some(d=>Math.hypot(d.px-p.x,d.py-p.y)<20))&&!busy.some(b=>p.x>b[0]&&p.x<b[2]&&p.y>b[1]&&p.y<b[3]);
+    s.on=p.z>.15&&p.x>-10&&p.x<W+10&&p.y>-10&&p.y<Hh-lift+10&&(me||s.top||st.zoom>=1.7)&&(me||!dots.some(d=>Math.hypot(d.px-p.x,d.py-p.y)<20))&&!busy.some(b=>p.x>b[0]&&p.x<b[2]&&p.y>b[1]&&p.y<b[3]);
     if(s.on){s.px=p.x;s.py=p.y;dots.push(s)}}
   for(const s of dots){const me=s===st.spot,b=[s.px+8,s.py-9,s.px+16+s.name.length*8,s.py+9],hit=a=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
     s.tag=me||names&&!tags.some(hit)&&!busy.some(hit)&&!dots.some(d=>d!==s&&hit([d.px-7,d.py-7,d.px+7,d.py+7]));
@@ -464,97 +551,181 @@ const clock=z=>clocks[z]??=[new Intl.DateTimeFormat(undefined,{weekday:'short',d
 /* Times are the spot's own local time, or your phone's for a point in open sea */
 const say=(h,z=st.spot?.zone||phone)=>{const d=date(Math.round(h)),[day,hour]=clock(z);return day.format(d)+', '+hour.format(d)};
 const away=()=>{const z=st.spot?.zone;return z&&z!==phone&&say(st.t,z)!==say(st.t,phone)};
+/* The short form, as the day names are right beside it */
+const shorts={},shorter=z=>shorts[z]??=[new Intl.DateTimeFormat(undefined,{weekday:'short',day:'numeric',timeZone:z}),new Intl.DateTimeFormat(undefined,{hour:'numeric',timeZone:z}),new Intl.DateTimeFormat(undefined,{weekday:'short',timeZone:z})];
+const brief=(h,z=st.spot?.zone||phone)=>{const d=date(Math.round(h)),[dd,hh]=shorter(z);return dd.formatToParts(d).filter(p=>p.type!=='literal').sort((a,b)=>(a.type==='day')-(b.type==='day')).map(p=>p.value).join(' ')+', '+hh.format(d)};
 const WIND=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 let series=[];
 /* Spot readings come straight from NOAA's numbers, every 3 hours. Rows are swell 1, 2, 3 and wind waves, each
    [period x10, height x10, direction, ...], then the whole sea: [height x10, wind in knots, where the wind comes from, ...] */
-const NAMES=['Swell 1','Swell 2','Swell 3','Wind waves'],from=d=>WIND[Math.round(d/22.5)%16];
+const NAMES=['Swell 1','Swell 2','Swell 3','Wind waves'],MAPS={long:'Longest',s1:'Swell 1',s2:'Swell 2',s3:'Swell 3'},way=d=>WIND[Math.round(d/22.5)%16];
 const slot=h=>Math.min(FULL/STEP,Math.max(0,Math.round(h/STEP)))*3;
 function wavesAt(s,h){
   const t=table[SPOTS.indexOf(s)],i=slot(h);
   return t?t.slice(0,4).map((a,n)=>({n:n+1,name:NAMES[n],T:a[i]/10,H:a[i+1]/10,from:a[i+2]})).filter(x=>x.T>0&&x.H>0).sort((a,b)=>b.H*b.H*b.T-a.H*a.H*a.T):[]; /* strongest first: wave power goes with height squared times period */
 }
 function seaAt(s,h){const t=table[SPOTS.indexOf(s)],i=slot(h);return t?{H:t[4][i]/10,wind:t[4][i+1],from:t[4][i+2]}:null}
-/* What to lead with: the strongest waves in the water, or the one swell you chose */
+const power=x=>x?x.H*x.H*x.T:0;
+/* What to lead with: the strongest swell, unless wind waves dwarf it, or the one swell you chose */
 function spotAt(s,h){
   if(s===pin){const v=sample(s.lat,s.lon,h);return v&&{...v,name:layer!=='long'?NAMES[layer[1]-1]:windy(s.lat,s.lon,h)?'Wind waves':'Swell'}}
-  const all=wavesAt(s,h);return (layer==='long'?all[0]:all.find(x=>'s'+x.n===layer))||null;
+  const all=wavesAt(s,h);if(layer!=='long')return all.find(x=>'s'+x.n===layer)||null;
+  const swell=all.find(x=>x.n<4),wind=all.find(x=>x.n===4);return power(swell)>=power(wind)*.25?swell||null:wind;
 }
 /* The longest-period waves over half a metre: often the first sign of a new swell */
-function longAt(s,h){return s===pin||layer!=='long'?spotAt(s,h):wavesAt(s,h).filter(x=>x.H>=.5).sort((a,b)=>b.T-a.T)[0]||null}
+function longAt(s,h){return s===pin||layer!=='long'?spotAt(s,h):wavesAt(s,h).filter(x=>x.H>=.5&&x.n<4).sort((a,b)=>b.T-a.T)[0]||null}
 function pick(s){
   for(const x of [...SPOTS,pin])x.el.setAttribute('aria-pressed',x===s);
   pin.el.hidden=s!==pin;st.spot=s;if(s!==pin)try{localStorage.setItem('spot',s.name)}catch{}
   $('name').textContent=s.name;
   series=[];for(let h=0;h<=FULL;h+=STEP)series.push({h,T:0,H:0,...spotAt(s,h),long:longAt(s,h)});
-  news();chart();readout();
+  chart();show(st.t);readout();details();
 }
-function news(){
-  const peak=(a,b)=>series.filter(x=>x.h>=a&&x.h<=b).map(x=>({...x.long,h:x.h})).filter(x=>x.H>Math.max(.7,st.tall)&&x.T>=13).sort((x,y)=>y.T-x.T)[0];
-  const p=peak(nowH,FULL);
-  $('news').textContent=p?`Longest ahead: ${p.T.toFixed(0)}s, ${say(p.h)}${p.h-nowH>WEEK?' (early outlook)':''}`:'Nothing 13s or longer in this forecast';
+/* Long swells ahead: the peaks of 13s or more, at least 18 hours apart */
+function peaks(){
+  const out=[];for(const x of series.map(x=>({...x.long,h:x.h})).filter(x=>x.T>=13&&x.H>Math.max(.7,st.tall)&&x.h>=nowH-3).sort((a,b)=>b.T-a.T))if(out.length<5&&!out.some(o=>Math.abs(o.h-x.h)<18))out.push(x);
+  return out.sort((a,b)=>a.h-b.h);
 }
+/* The bars show a week at a time. win is the first hour on screen; it slides along as you play or drag to the edge */
+let win=0;const SPAN=WEEK,BAR=48;
+const slide=h=>{win=Math.min(FULL-SPAN,Math.max(0,h))};
+function show(t){if(t<win+4||t>win+SPAN-4)slide(t-SPAN*.2)}
 function chart(){
-  const el=$('chart'),w=el.clientWidth,h=60;if(!w||!series.length)return;
-  const bw=w/series.length;
+  const el=$('chart'),w=el.clientWidth;if(!w||!series.length)return;
+  const all=w*FULL/SPAN,bw=all/series.length,h=BAR-3;
   /* Solid bar: the waves in the reading above. Faint top: a longer swell in the water at the same time */
-  const tall=T=>Math.max(5,(T-4)/18*h),bar=(i,y,H,x,o)=>`<rect x="${(i*bw).toFixed(1)}" y="${(h-y).toFixed(1)}" width="${Math.max(1,bw-(bw>4?.8:.4)).toFixed(1)}" height="${H.toFixed(1)}" opacity="${((st.low>4&&x.T<st.low||x.H<st.tall?.3:1)*(x.h-nowH>WEEK?.55:1)*o).toFixed(2)}" fill="${x.T?`rgb(${colour(x.T)})`:'var(--line)'}"/>`;
-  el.innerHTML=series.map((x,i)=>{const H=x.T?tall(x.T):3,l=x.long;
-    return bar(i,H,H,x,1)+(l&&l.T>x.T+.5?bar(i,tall(l.T),tall(l.T)-H-1,{...l,h:x.h},.45):'')}).join('')
-   +(nowH+WEEK<FULL-60?`<text x="${w*(nowH+WEEK)/FULL+6}" y="13" fill="#f3f7f2" stroke="var(--panel)" stroke-width="4" paint-order="stroke" font-size="13">Early outlook</text>`:'')
-   +`<g id="head"><path d="M0 0V${h}" stroke="#f3f7f2" stroke-width="2.5"/><circle cy="${h}" r="8" fill="#f3f7f2" stroke="var(--panel)" stroke-width="2"/></g>`;head();
+  const tall=T=>Math.max(5,(T-4)/18*h),bar=(i,y,H,x,o)=>`<rect x="${(i*bw).toFixed(1)}" y="${(BAR-y).toFixed(1)}" width="${Math.max(1,bw-.8).toFixed(1)}" height="${H.toFixed(1)}" opacity="${((st.low>4&&x.T<st.low||x.H<st.tall?.35:1)*(x.h-nowH>WEEK?.6:1)*o).toFixed(2)}" fill="${x.T?`rgb(${colour(x.T)})`:'#ffffff40'}"/>`;
+  el.innerHTML=`<svg width="${w}" height="${BAR}"><g id="bars">`+series.map((x,i)=>{const H=x.T?tall(x.T):3,l=x.long;
+    return bar(i,H,H,x,1)+(l&&l.T>x.T+.5?bar(i,tall(l.T),tall(l.T)-H-1,{...l,h:x.h},.5):'')}).join('')
+   +(nowH+WEEK<FULL-30?`<text x="${(all*(nowH+WEEK)/FULL+8).toFixed(1)}" y="15" fill="#fff" stroke="var(--strip)" stroke-width="4" paint-order="stroke" font-size="13" font-weight="600">Early outlook</text>`:'')
+   +`</g><rect id="where" y="${BAR-3}" height="3" rx="1.5" width="${(w*SPAN/FULL).toFixed(1)}" fill="#fff" opacity=".75"/></svg>`
+   +`<g id="head"><path d="M0 -3V${BAR+3}" stroke="var(--panel)" stroke-width="6"/><path d="M0 -3V${BAR+3}" stroke="var(--ink)" stroke-width="3"/></g>`;
+  const z=st.spot?.zone||phone,f=shorter(z)[2];let d='',from=0,was=f.format(date(0));
+  for(let k=1;k<=FULL;k++){const name=f.format(date(k));if(name===was&&k<FULL)continue;if((k-from)/SPAN*w>30)d+=`<span data-h="${(from+k)/2}" style="left:${((from+k)/2/FULL*100).toFixed(2)}%">${was}</span>`;from=k;was=name}
+  $('names').innerHTML=d;head();
 }
-function head(){const w=$('chart').clientWidth,x=w*st.t/FULL,p=$('clock');$('head')?.setAttribute('transform',`translate(${x.toFixed(1)})`);
-  p.style.transform=`translateX(${Math.min(w-p.offsetWidth,Math.max(0,x-p.offsetWidth/2)).toFixed(1)}px)`}
+function head(){const w=$('chart').clientWidth,p=$('clock'),off=-win/SPAN*w,x=Math.min(w,Math.max(0,(st.t-win)/SPAN*w));
+  $('bars')?.setAttribute('transform',`translate(${off.toFixed(1)})`);$('where')?.setAttribute('x',(win/FULL*w).toFixed(1));$('names').style.transform=`translateX(${off.toFixed(1)}px)`;
+  $('head')?.setAttribute('transform',`translate(${x.toFixed(1)})`);
+  const pw=p.offsetWidth,l=Math.min(w-pw,Math.max(0,x-pw/2));p.style.transform=`translateX(${l.toFixed(1)}px)`;
+  for(const d of $('names').children){const c=(d.dataset.h-win)/SPAN*w;d.style.visibility=c>l-18&&c<l+pw+18?'hidden':'visible'}}
 /* Is the wind blowing onto the beach or off it? Uses the way the spot faces, from spots.json */
 function shore(s,from){if(s.face==null)return'';const off=Math.abs(wrap(from-s.face));return off<50?'onshore':off>130?'offshore':'cross-shore'}
+/* Arrows point the way it is travelling, like the streaks on the map */
+const arrow=from=>`<svg class="arrow" viewBox="0 0 20 20" aria-hidden="true" style="transform:rotate(${Math.round(from+180)}deg)"><path d="M10 1l6.5 17L10 14.2 3.5 18z"/></svg>`;
+const metres=x=>`${x.T.toFixed(0)}s ${x.H.toFixed(1)}m`;
 function readout(){
-  const x=spotAt(st.spot,st.t),spot=st.spot!==pin,sea=spot?seaAt(st.spot,st.t):null,rest=spot?wavesAt(st.spot,st.t).filter(y=>!x||y.n!==x.n):[];
-  $('now').innerHTML=x?`${x.T.toFixed(0)}s <small>${x.H.toFixed(1)}m from ${from(x.from)}</small>`:`<small>${layer==='long'?'No waves in this reading':'No '+NAMES[layer[1]-1].toLowerCase()+' now'}</small>`;
-  $('kind').textContent=x?x.name:'Swell types';
-  const way=sea&&sea.wind>2?shore(st.spot,sea.from):'';
-  $('sea').innerHTML=!sea?'':sea.wind>2?`Wind ${from(sea.from)} ${sea.wind}kt${way?`, <b>${way}</b>`:''}`:'Hardly any wind';
-  $('also').textContent=(sea?`All waves ${sea.H.toFixed(1)}m. `:'')+(rest.length?'Also '+rest.map(y=>`${y.T.toFixed(0)}s ${y.H.toFixed(1)}m ${from(y.from)} ${y.n>3?'wind waves':'swell'}`).join(', '):'');
-  $('clock').textContent=say(st.t)+(away()?' there':'');$('chart').setAttribute('aria-valuenow',Math.round(st.t));$('chart').setAttribute('aria-valuetext',say(st.t));head();
+  const spot=st.spot!==pin,x=spotAt(st.spot,st.t),sea=spot?seaAt(st.spot,st.t):null,all=spot?wavesAt(st.spot,st.t):[],wind=all.find(y=>y.n===4),led=x?.name==='Wind waves',other=all.find(y=>y.n<4);
+  $('now').innerHTML=(x?`<div class="big">${arrow(x.from)}<span>${x.T.toFixed(0)}s <em>${x.H.toFixed(1)}m</em></span></div><small>${led?'wind waves ':''}from ${way(x.from)}</small>`
+    :`<div class="big"><em>${layer==='long'?'Flat':`No ${MAPS[layer].toLowerCase()}`}</em></div><small>at this time</small>`)
+   +(!spot?'':led?`<div class="chopline swell">${other?'Swell '+metres(other):'No separate swell'}</div>`:`<div class="chopline">${wind?'Wind waves '+metres(wind):'No wind waves'}</div>`);
+  const blowing=sea&&sea.wind>2,s=blowing?shore(st.spot,sea.from):'';
+  $('sea').innerHTML=!spot?'<div class="big"><em>–</em></div><small>Wind shows at surf spots</small>':!sea?'':blowing?`<div class="big">${arrow(sea.from)}<span>${sea.wind}<em>kt</em></span></div><small>${s?s[0].toUpperCase()+s.slice(1)+' from ':'wind from '}${way(sea.from)}</small>`:'<div class="big"><em>Hardly any</em></div><small>wind</small>';
+  $('clock').textContent=brief(st.t)+(away()?' there':'');$('chart').setAttribute('aria-valuenow',Math.round(st.t));$('chart').setAttribute('aria-valuetext',say(st.t));head();
+  $('line').innerHTML=`<b>${st.spot.name}</b>&ensp;${x?`<b>${x.T.toFixed(0)}s</b> ${x.H.toFixed(1)}m ${way(x.from)}`:'No swell'}${blowing?`&ensp;${sea.wind}kt${s?' '+s:''}`:''}`;
+  if(up)numbers();
 }
+/* The part of the opened-out panel that changes with time */
+function numbers(){
+  if(!st.spot)return;const spot=st.spot!==pin,all=spot?wavesAt(st.spot,st.t):[],sea=spot?seaAt(st.spot,st.t):null,wind=all.find(x=>x.n===4);
+  $('s-waves').textContent=sea?`${sea.H.toFixed(1)}m in total`:MAPS[layer]+' on the map';
+  $('s-chop').textContent=wind?`${wind.T.toFixed(0)}s, ${wind.H.toFixed(1)}m from ${way(wind.from)}`:spot?'None now':'';
+  for(const b of $('layers').children){const k=b.dataset.k,v=!spot?(k===layer?spotAt(pin,st.t):null):k==='long'?longAt2(st.spot,st.t):all.find(x=>'s'+x.n===k);
+    b.innerHTML=`<b>${MAPS[k]}</b><small>${v?`${v.T.toFixed(0)}s, ${v.H.toFixed(1)}m`:spot?'None now':''}</small>${v?arrow(v.from):'<i></i>'}<small>${v?way(v.from):''}</small>`}
+}
+const longAt2=(s,h)=>{const a=wavesAt(s,h),big=a.filter(x=>x.H>=.5);return (big.length?big:a).sort((p,q)=>q.T-p.T)[0]};
+$('layers').innerHTML=Object.keys(MAPS).map(k=>`<button class="pick" role="radio" data-k="${k}"></button>`).join('');
+/* The rest of it: changes with the spot or the filter */
+function details(){
+  if(!series.length)return;
+  const p=peaks(),top=[...p].sort((a,b)=>b.T-a.T)[0],z=st.spot.zone||phone;
+  $('s-ahead').textContent=top?`${top.T.toFixed(0)}s, ${clock(z)[0].format(date(top.h))}`:'Nothing over 13s';
+  $('r-ahead').innerHTML=p.map(x=>`<button class="jump" data-h="${x.h}"><i style="background:rgb(${colour(x.T)})"></i><b>${x.T.toFixed(0)}s</b> ${x.H.toFixed(1)}m from ${way(x.from)}<span>${brief(x.h)}</span></button>`).join('')+(p.some(x=>x.h-nowH>WEEK)?'<p class="hint">Anything more than a week away is an early outlook.</p>':'')||'<p>No swell of 13s or longer in this forecast.</p>';
+  numbers();fit();
+}
+$('r-ahead').onclick=e=>{const b=e.target.closest('button');if(b){show(+b.dataset.h);goTo(+b.dataset.h)}};
+
+/* ---- The panel: small by default, swipe up or tap the handle for everything else. One row open at a time ---- */
+let up=false,size=0,openRow='';const more=$('more'),deck=$('deck'),head2=$('head2'),line=$('line');let headH=0; /* size 0: readout line and bars. 1: small. 2: everything */
+const fullH=()=>Math.min($('rows').offsetHeight,Math.max(150,innerHeight*(wide.matches?.9:.66)-peekH));
+/* One number describes the panel: how far it is pulled out, first past the headline readings, then past the rows */
+let reach=0;
+function draw(v){reach=v;const a=Math.min(headH,Math.max(0,v)),f=a/headH;head2.style.height=a+'px';head2.style.opacity=f;line.style.height=28*(1-f)+'px';line.style.opacity=1-f;more.style.height=Math.max(0,v-headH)+'px';deck.classList.toggle('mini',f<.6)}
+const stop=n=>n===0?0:n===1?headH:headH+fullH();
+function fit(){if(up&&!pull)draw(stop(2))}
+function setSize(n){size=n;up=n===2;if(n>0)head2.inert=false;head2.inert=n===0;more.classList.add('show');if(up)numbers();draw(stop(n));
+  $('legend').hidden=up&&!wide.matches;$('grip').setAttribute('aria-expanded',up);$('grip').setAttribute('aria-label',['Show the full reading','Show all details and options','Show less'][n]);
+  setTimeout(()=>{if(!up)more.classList.remove('show')},calm?0:300)}
+const setUp=v=>setSize(v?2:1);
+function setRow(k){openRow=openRow===k?'':k;for(const b of $('rows').querySelectorAll('[data-r]')){const on=b.dataset.r===openRow;b.setAttribute('aria-expanded',on);$('r-'+b.dataset.r).hidden=!on}
+  if(!up)setUp(true);else fit();if(openRow)requestAnimationFrame(()=>{const b=$('rows').querySelector(`[data-r=${openRow}]`);more.scrollTo({top:b.offsetTop-more.offsetTop,behavior:calm?'auto':'smooth'})})}
+$('rows').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b)setRow(b.dataset.r)});
+for(const b of $('rows').querySelectorAll('[data-r]')){b.setAttribute('aria-expanded',false);b.setAttribute('aria-controls','r-'+b.dataset.r)}
+$('which').onclick=()=>openRow==='waves'&&up?setUp(false):openRow==='waves'?setUp(true):setRow('waves');
+$('legend').onclick=()=>openRow==='filter'&&up?setUp(false):openRow==='filter'?setUp(true):setRow('filter');
+$('grip').onclick=()=>setSize(size===1?2:1);$('line').onclick=()=>setSize(1);
+/* Swipe anywhere on the panel. On the bars, sideways moves the time and up or down moves the panel. On the rows, pulling down from the top closes it */
+let pull=null,swiped=-1e3;
+function pullOn(y,t){pull={y,h:reach,v:0,ly:y,lt:t};more.classList.add('show');deck.classList.add('drag');numbers()}
+function pullTo(y,t){pull.v=.6*pull.v+.4*(pull.ly-y)/Math.max(1,t-pull.lt);pull.ly=y;pull.lt=t;draw(Math.min(stop(2),Math.max(0,pull.h+pull.y-y)))}
+function pullOff(){const p=pull;pull=null;deck.classList.remove('drag');
+  /* It carries on the way it was pulled: a short pull or a flick is enough to reach the next size */
+  const down=reach<p.h,full=stop(2),flick=Math.abs(p.v)>.25&&(p.v<0)===down;
+  setSize(down?(reach<headH*.85||flick&&reach<=headH?0:reach<full-(flick?0:40)?1:2):(reach>headH+(flick?0:40)?2:reach>headH*.15?1:0));swiped=performance.now()}
+let press=null;const peek=$('peek');
+peek.onpointerdown=e=>{if(e.button||press)return;press={id:e.pointerId,x:e.clientX,y:e.clientY,bars:$('graph').contains(e.target),way:''}};
+peek.onpointermove=e=>{if(!press||e.pointerId!==press.id)return;const dx=Math.abs(e.clientX-press.x),dy=Math.abs(e.clientY-press.y);
+  if(!press.way){if(Math.max(dx,dy)<7)return;press.way=dy>=dx?'panel':press.bars?'time':'none';peek.setPointerCapture(press.id);
+    if(press.way==='panel')pullOn(press.y,e.timeStamp);}
+  if(press.way==='panel')pullTo(e.clientY,e.timeStamp);else if(press.way==='time'){press.x=e.clientX;goTo(under(e))}};
+peek.onpointerup=peek.onpointercancel=e=>{if(!press||e.pointerId!==press.id)return;const p=press;press=null;
+  if(p.way==='panel')pullOff();
+  else if(p.bars&&e.type==='pointerup'){if(!p.way)goTo(under(e))}
+  if(p.way)swiped=performance.now()};
+deck.addEventListener('click',e=>{if(performance.now()-swiped<350){e.stopPropagation();e.preventDefault()}},true);
+let touch=null;
+more.addEventListener('touchstart',e=>{touch=e.touches.length===1&&!e.target.closest('input')?{x:e.touches[0].clientX,y:e.touches[0].clientY,way:''}:null;if(!touch)return;
+  /* Listen on the touched element itself, which keeps getting the touch even if it is redrawn */
+  const t=e.target,off=new AbortController(),o={signal:off.signal},end=()=>{off.abort();rowEnd()};
+  t.addEventListener('touchmove',rowMove,{passive:false,...o});t.addEventListener('touchend',end,o);t.addEventListener('touchcancel',end,o)},{passive:true});
+const rowMove=e=>{if(!touch)return;const t=e.touches[0],dy=t.clientY-touch.y,dx=t.clientX-touch.x;
+  if(!touch.way){if(!dx&&!dy)return;touch.way=more.scrollTop<=0&&dy>0&&dy>=Math.abs(dx)?'panel':'scroll';if(touch.way==='panel')pullOn(touch.y,e.timeStamp)}
+  if(touch.way==='panel'){if(e.cancelable)e.preventDefault();pullTo(t.clientY,e.timeStamp)}};
+const rowEnd=()=>{if(touch?.way==='panel')pullOff();touch=null};
+let toastTimer;function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2600)}
 /* Drag anywhere across the bars to move through the forecast. It pauses, and stays where you let go */
-let scrub=null;const graph=$('chart');
+const graph=$('graph');
 const goTo=t=>{st.t=Math.min(FULL,Math.max(0,t));setPlay(false);readout()};
-const scrubTo=e=>{const b=graph.getBoundingClientRect();goTo((e.clientX-b.left)/b.width*FULL)};
-graph.onpointerdown=e=>{if(scrub!==null||e.button)return;scrub=e.pointerId;graph.setPointerCapture(scrub);scrubTo(e)};
-graph.onpointermove=e=>{if(e.pointerId===scrub)scrubTo(e)};
-graph.onpointerup=graph.onpointercancel=e=>{if(e.pointerId===scrub)scrub=null};
-graph.onkeydown=e=>{const t={ArrowLeft:st.t-3,ArrowRight:st.t+3,ArrowDown:st.t-3,ArrowUp:st.t+3,PageDown:st.t-24,PageUp:st.t+24,Home:0,End:FULL}[e.key];if(t!==undefined){goTo(t);e.preventDefault()}};
+const under=e=>{const b=graph.getBoundingClientRect();return win+Math.min(1,Math.max(0,(e.clientX-b.left)/b.width))*SPAN};
+/* Hold a drag near either end of the bars and the week slides along */
+function edge(dt){if(press?.way!=='time')return;const b=graph.getBoundingClientRect(),f=(press.x-b.left)/b.width,go=f>.92?f-.92:f<.08?f-.08:0;if(!go)return;slide(win+Math.max(-.08,Math.min(.08,go))/.08*dt*70);goTo(under({clientX:press.x}))}
+$('chart').onkeydown=e=>{const t={ArrowLeft:st.t-3,ArrowRight:st.t+3,ArrowDown:st.t-3,ArrowUp:st.t+3,PageDown:st.t-24,PageUp:st.t+24,Home:0,End:FULL}[e.key];if(t!==undefined){goTo(t);show(st.t);head();e.preventDefault()}};
 
 /* ---- Controls ---- */
 function setPlay(v){st.play=v;$('play').setAttribute('aria-label',v?'Pause forecast':'Play forecast');$('play').innerHTML=v?'<svg viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg>':'<svg viewBox="0 0 20 20"><path d="M5 2l13 8-13 8z"/></svg>'}
 $('play').onclick=()=>{if(!st.play&&st.t>=FULL-.5)st.t=nowH;setPlay(!st.play)};
+const filterText=()=>{const a=st.low<=4?'All periods':`${st.low}s and longer`;$('s-filter').textContent=a+(st.tall?`, over ${st.tall}m`:'');$('lname').textContent=st.low<=4?'Swell period':`Swell ${st.low}s and longer`};
 function setLow(v){st.low=v=Math.min(20,Math.max(4,v));$('low').value=v;$('low').setAttribute('aria-valuetext',v<=4?'All swell':v+' seconds and longer');
-  $('lowtext').textContent=v<=4?'Showing all swell':`Showing ${v}s and longer`;$('dim').style.width=pct(v)+'%';
-  try{localStorage.setItem('minPeriod',v)}catch{}chart()}
+  $('lowtext').textContent=v<=4?'All periods':`${v}s and longer`;$('dim').style.width=$('ldim').style.width=pct(v)+'%';filterText();
+  try{localStorage.setItem('minPeriod',v)}catch{}if(series.length)chart()}
 $('low').oninput=e=>setLow(+e.target.value);
-function setTall(v){st.tall=v=Math.min(6,Math.max(0,v||0));$('tall').value=v;const w=v?`Over ${v}m`:'Any height';$('hbtn').textContent=w;$('hbtn').classList.toggle('on',v>0);$('tall').setAttribute('aria-valuetext',w);
-  try{localStorage.setItem('minHeight',v)}catch{}if(series.length)news();chart()}
+function setTall(v){st.tall=v=Math.min(6,Math.max(0,v||0));$('tall').value=v;const w=v?`Over ${v}m`:'Any height';$('talltext').textContent=w;filterText();$('tall').setAttribute('aria-valuetext',w);
+  try{localStorage.setItem('minHeight',v)}catch{}chart();details()}
 $('tall').oninput=e=>setTall(+e.target.value);
-$('hbtn').onclick=()=>{const o=$('hrow').hidden;$('hrow').hidden=!o;$('hbtn').setAttribute('aria-expanded',o)};
-function setDir(v){st.dir=v;$('dir').setAttribute('aria-pressed',v);$('dir').textContent=v?'Direction on':'Direction off'}
-$('dir').onclick=()=>setDir(!st.dir);
-function setChop(v){chop=v;$('chop').setAttribute('aria-pressed',v);$('chop').textContent=v?'Wind waves on':'Wind waves off';try{localStorage.setItem('chop',v?'on':'off')}catch{}pump()}
-$('chop').onclick=()=>setChop(!chop);
+function setSpeed(v){st.speed=v===2?2:1;for(const b of $('speeds').children)b.setAttribute('aria-pressed',+b.dataset.k===st.speed);keepIt('speed',st.speed)}
+$('speeds').onclick=e=>{const k=e.target.dataset.k;if(k)setSpeed(+k)};
 const zoomTo=z=>{st.zoom=Math.min(7,Math.max(.8,z));touched=true};
 $('in').onclick=()=>zoomTo(st.zoom*1.5);$('out').onclick=()=>zoomTo(st.zoom/1.5);
-$('look').setAttribute('aria-label','Change colour style');
-$('look').onclick=()=>{const all=['glow','steps','reef'];setLook(all[(all.indexOf(look)+1)%3])};
+$('looks').onclick=e=>{const k=e.target.dataset.k;if(k)setLook(k)};
 /* Which swell the map and chart show. "Longest" maps the longest-period waves at each point, swell or wind waves */
 function setLayer(k){
   if(!['long','s1','s2','s3'].includes(k))k='long';layer=k;round++;cur=[];asked.clear();fails=0;held2=[null,null];
-  for(const b of $('layers').children)b.setAttribute('aria-pressed',b.dataset.k===k);
+  for(const b of $('layers').children)b.setAttribute('aria-checked',b.dataset.k===k);
+  $('which').textContent='Map: '+MAPS[k].toLowerCase();for(const c of riders){c.life=0;c.v=null}
   try{localStorage.setItem('layer',k)}catch{}
   pump();if(st.spot)pick(st.spot);
 }
-$('layers').onclick=e=>{const k=e.target.dataset.k;if(k&&k!==layer)setLayer(k)};
-function setSpeed(v){st.speed=v===2?2:1;$('speed').textContent=st.speed+'x';$('speed').setAttribute('aria-label',`Speed ${st.speed}x. Tap to change`);try{localStorage.setItem('speed',st.speed)}catch{}}
-$('speed').onclick=()=>setSpeed(3-st.speed);
+$('layers').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(k&&k!==layer)setLayer(k)};
 /* List of spots, with the reading at the time shown on the globe */
 const finder=$('finder'),plain=x=>x.normalize('NFD').replace(/[\u0300-\u036f']/g,'').toLowerCase();let rows=[];
 function drawList(){
@@ -581,7 +752,7 @@ const turn=(a,b)=>{st.lon=wrap(st.lon+a);st.lat=Math.min(80,Math.max(-80,st.lat+
 cv.onpointerup=e=>{pts.delete(e.pointerId);gap=0;held=pts.size>0;if(calm)vx=vy=0;if(moved<8&&!held){vx=vy=0;const g=unproject(e.offsetX,e.offsetY);
   let hit=null,near=24;for(const s of SPOTS)if(s.on){const d=Math.hypot(s.px-e.offsetX,s.py-e.offsetY);if(d<near){near=d;hit=s}}
   if(hit)return pick(hit);
-  if(!g)return;if(at(fineData,2048,1024,g.lat,g.lon)){$('news').textContent='That is land. Tap the sea to read its swell.';return}
+  if(!g)return;if(at(fineData,2048,1024,g.lat,g.lon)){toast('That is land. Tap the sea to read its swell.');return}
   Object.assign(pin,g,{name:`${Math.abs(g.lat).toFixed(1)}°${g.lat<0?'S':'N'}, ${Math.abs(g.lon).toFixed(1)}°${g.lon<0?'W':'E'}`});pin.el.firstChild.textContent='Here';pin.el.classList.add('tag');pick(pin)}};
 cv.onpointercancel=e=>{pts.delete(e.pointerId);held=pts.size>0;gap=0};
 cv.addEventListener('wheel',e=>{e.preventDefault();zoomTo(st.zoom*Math.exp(-e.deltaY*.0015))},{passive:false});
@@ -599,63 +770,74 @@ function render(clock){
     gl.uniform1f(U.f.t,st.t/GAP-k);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindTexture(gl.TEXTURE_2D,fieldTex)}
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.useProgram(U.g.p);
   fade+=((st.low<=4?0:st.low)-fade)*(calm?1:.2);
-  const windy=chop&&gust[k]&&gust[k+1];
-  if(windy)[gust[k],gust[k+1]].forEach((D,i)=>{if(gustHeld[i]===D)return;gustHeld[i]=D;const h=new Uint8Array(GW*GH);for(let n=0;n<h.length;n++)h[n]=D[n*4+1];
+  const tinted=chop&&patch&&gust[k]&&gust[k+1];
+  if(tinted)[gust[k],gust[k+1]].forEach((D,i)=>{if(gustHeld[i]===D)return;gustHeld[i]=D;const h=new Uint8Array(GW*GH);for(let n=0;n<h.length;n++)h[n]=D[n*4+1];
     gl.activeTexture(gl.TEXTURE5+i);gl.bindTexture(gl.TEXTURE_2D,gustTex[i]);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,GW,GH,gl.RED,gl.UNSIGNED_BYTE,h)});
-  blow+=((windy?1:0)-blow)*(calm?1:.2);gl.uniform1f(U.g.blow,blow<.01?0:blow);if(windy)gl.uniform1f(U.g.when,st.t/GAP-k);
+  blow+=((tinted?1:0)-blow)*(calm?1:.2);gl.uniform1f(U.g.blow,blow<.01?0:blow);if(tinted)gl.uniform1f(U.g.when,st.t/GAP-k);
   gl.uniform1f(U.g.low,fade);tallNow+=((st.tall||-1)-tallNow)*(calm?1:.2);gl.uniform1f(U.g.tall,tallNow);gl.uniform1f(U.g.R,R*dpr);
   gl.uniform2f(U.g.mid,cv.width/2,cv.height-midY()*dpr);gl.uniform2f(U.g.view,st.lon*RAD,st.lat*RAD);
   gl.drawArrays(gl.TRIANGLES,0,3);
-  const n=windRide(clock,ride(clock));if(!n)return;
+  nearText();if(near()<=0)return;const n=windRide(clock,ride(clock));if(!n)return;
   gl.useProgram(U.c.p);gl.bindVertexArray(crestVAO);gl.bindBuffer(gl.ARRAY_BUFFER,crestBuf);gl.bufferData(gl.ARRAY_BUFFER,crests.subarray(0,n*8),gl.DYNAMIC_DRAW);
-  gl.uniform2f(U.c.size,cv.width,cv.height);gl.uniform1f(U.c.dpr,dpr);gl.uniform3fv(U.c.dash,DASH[look]);
+  gl.uniform2f(U.c.size,cv.width,cv.height);gl.uniform1f(U.c.dpr,dpr);const [d1,d2]=WAVE[look][patch?'patchDash':'streaksDash'];gl.uniform3fv(U.c.dash,d1);gl.uniform3fv(U.c.dash2,d2);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);gl.disable(gl.BLEND);gl.bindVertexArray(U.v);
 }
 /* Streaks are spread evenly: the screen is split into tiles and each tile keeps one alive */
-const MAXC=700,MAXF=700,crests=new Float32Array((MAXC+MAXF)*8),riders=Array.from({length:MAXC},()=>({age:9,life:0}));let lastRide=0;
+const MAXC=700,MAXF=1500,crests=new Float32Array((MAXC+MAXF)*8),riders=Array.from({length:MAXC},()=>({age:9,life:0}));let lastRide=0;
+/* Where the longest waves are wind waves, there is no swell to point at */
+const swellHere=(lat,lon)=>windy(lat,lon,st.t)?null:sample(lat,lon,st.t);
 function ride(clock){
-  const dt=Math.min(.05,clock-lastRide);lastRide=clock;let n=0;if(!st.dir)return 0;
-  const tile=Math.max(30,Math.sqrt(W*Hh/MAXC)),cols=Math.ceil(W/tile),want=Math.min(MAXC,cols*Math.ceil(Hh/tile)),carry=st.play?RATE*st.speed*CG/KM/RAD:0;
+  const dt=Math.min(.05,clock-lastRide);lastRide=clock;const show=near();let n=0;if(swellStyle==='off')return 0;
+  const still=swellStyle==='symbols',sets=swellStyle==='crests',spread=still||sets?.5:1,tile=still?60:sets?78:Math.max(30,Math.sqrt(W*Hh/MAXC)),cols=Math.ceil(W/tile),want=Math.min(MAXC,cols*Math.ceil(Hh/tile)),carry=st.play?RATE()*CG/KM/RAD:0;
   for(let i=0;i<want;i++){const c=riders[i];
     c.age+=dt;
-    if(c.age>c.life){const first=!c.life,g=unproject((i%cols+Math.random())*tile,((i/cols|0)+Math.random())*tile);c.life=2.6+Math.random()*1.6;c.age=first?Math.random()*c.life:0;
+    if(c.age>c.life){const first=!c.life,g=unproject((i%cols+.5+(Math.random()-.5)*spread)*tile,((i/cols|0)+.5+(Math.random()-.5)*spread+(sets||still?i%cols%2*.5:0))*tile);c.life=(sets||still?4.5:2.6)+Math.random()*1.6;c.age=first?Math.random()*c.life:0;
       if(!g||at(fineData,2048,1024,g.lat,g.lon)){c.v=null;c.life=.4;c.age=0;continue}
-      c.lat=g.lat;c.lon=g.lon;c.v=sample(g.lat,g.lon,st.t);c.n=i}
+      c.lat=g.lat;c.lon=g.lon;c.v=swellHere(g.lat,g.lon);c.n=i}
     if(!c.v)continue;
-    if(++c.n%10===0){const v=sample(c.lat,c.lon,st.t);if(!v||v.x*c.v.x+v.y*c.v.y<.6){c.life=Math.min(c.life,c.age+.3);continue}c.v=v}
-    const v=c.v,sp=calm?0:dt*v.T*(carry+.6/(R*RAD));
+    if(++c.n%10===0){const v=swellHere(c.lat,c.lon);if(!v||v.x*c.v.x+v.y*c.v.y<.6){c.life=Math.min(c.life,c.age+.3);continue}c.v=v}
+    const v=c.v,sp=calm||still?0:dt*v.T*(carry+.6/(R*RAD));
     c.lat=Math.max(-79,Math.min(79,c.lat+v.y*sp));c.lon=wrap(c.lon+v.x*sp/Math.max(.2,Math.cos(c.lat*RAD)));
     if(st.low>4&&v.T<st.low||v.H<Math.max(.4,st.tall))continue;
     const p=project(c.lat,c.lon);if(p.z<.2)continue;
     const q=project(c.lat+v.y*.4,c.lon+v.x*.4/Math.max(.2,Math.cos(c.lat*RAD)));let dx=q.x-p.x,dy=p.y-q.y;const d=Math.hypot(dx,dy)||1,sq=Math.min(1,d/(.4*RAD*R));
     if(at(fineData,2048,1024,c.lat,c.lon))continue;
-    const al=Math.sin(Math.PI*Math.min(1,c.age/c.life))*(.45+.35*smooth(.5,4,v.H))*smooth(.2,.5,p.z);
-    crests.set([p.x,Hh-p.y,dx/d,dy/d,(7+v.T*1.15)*(.4+.6*sq),al,0,0],n++*8);
+    const al=Math.sin(Math.PI*Math.min(1,c.age/c.life))*(.45+.35*smooth(.5,4,v.H))*smooth(.2,.5,p.z)*show;
+    const long=smooth(8,21,v.T),big=smooth(.4,4,v.H);
+    /* The bigger marks need clear water around them */
+    if(sets||still){const b=(sets?14+38*long:10+9*long)/(R*RAD),cs=Math.max(.2,Math.cos(c.lat*RAD)),dry=(f,g)=>at(fineData,2048,1024,c.lat+(v.y*f-v.x*g)*b,c.lon+(v.x*f+v.y*g)*b/cs);if(dry(-1,0)||dry(-.4,.6)||dry(-.4,-.6)||dry(.2,0))continue}
+    if(sets)crests.set([p.x,Hh-p.y,dx/d,dy/d,(4.5+15*long)*(.5+.5*sq),Math.min(1,Math.sin(Math.PI*Math.min(1,c.age/c.life))*1.8)*(.6+.4*big)*smooth(.2,.5,p.z)*show,2,0],n++*8);
+    else if(still)crests.set([p.x,Hh-p.y,dx/d,dy/d,(26+20*long)*(.6+.4*sq),Math.min(1,Math.sin(Math.PI*Math.min(1,c.age/c.life))*2.4)*smooth(.2,.5,p.z)*show,4,long],n++*8);
+    else crests.set([p.x,Hh-p.y,dx/d,dy/d,(7+v.T*1.15)*(.4+.6*sq),al,0,0],n++*8);
   }
   return n;
 }
 /* Wind waves get their own streaks: coloured, shorter and slower than the swell's, heading the way the wind waves go */
 const caps=Array.from({length:MAXF},()=>({age:9,life:0}));let lastCap=0;
 function windRide(clock,n){
-  const dt=Math.min(.05,clock-lastCap);lastCap=clock;if(!chop||!st.dir)return n;
-  const tile=Math.max(24,Math.sqrt(W*Hh/MAXF)),cols=Math.ceil(W/tile),want=Math.min(MAXF,cols*Math.ceil(Hh/tile)),carry=st.play?RATE*st.speed*CG/KM/RAD:0;
+  const dt=Math.min(.05,clock-lastCap);lastCap=clock;const show=near();if(!chop)return n;
+  const still=windStyle==='symbols',sets=windStyle==='crests',only=!patch,tile=still?45:sets?34:Math.max(only?17:24,Math.sqrt(W*Hh/MAXF)),cols=Math.ceil(W/tile),want=Math.min(MAXF,cols*Math.ceil(Hh/tile)),carry=st.play?RATE()*CG/KM/RAD:0;
   for(let i=0;i<want;i++){const c=caps[i];c.age+=dt;
-    if(c.age>c.life){const first=!c.life,g=unproject((i%cols+Math.random())*tile,((i/cols|0)+Math.random())*tile);c.life=1.8+Math.random()*1.2;c.age=first?Math.random()*c.life:0;c.v=null;
-      const v=g&&!at(fineData,2048,1024,g.lat,g.lon)&&gustAt(g.lat,g.lon,st.t);if(!v||v.H<1){c.life=.4;c.age=0;continue}
+    if(c.age>c.life){const first=!c.life,g=unproject((i%cols+Math.random())*tile,((i/cols|0)+Math.random())*tile);c.life=(still?4.5:sets?2.6:1.8)+Math.random()*1.2;c.age=first?Math.random()*c.life:0;c.v=null;
+      const v=g&&!at(fineData,2048,1024,g.lat,g.lon)&&gustAt(g.lat,g.lon,st.t);if(!v||v.H<.8||only&&Math.random()>.2+.8*smooth(.7,3.2,v.H)){c.life=.4;c.age=0;continue}
       c.v=v;c.lat=g.lat;c.lon=g.lon}
-    if(!c.v)continue;const v=c.v,sp=calm?0:dt*7*(carry+.9/(R*RAD)),cs=Math.max(.2,Math.cos(c.lat*RAD));
+    if(!c.v)continue;const v=c.v,sp=calm||still?0:dt*7*(carry+.9/(R*RAD)),cs=Math.max(.2,Math.cos(c.lat*RAD));
     c.lat+=v.y*sp;c.lon=wrap(c.lon+v.x*sp/cs);const p=project(c.lat,c.lon);if(p.z<.2||at(fineData,2048,1024,c.lat,c.lon))continue;
     const q=project(c.lat+v.y*.4,c.lon+v.x*.4/cs),dx=q.x-p.x,dy=p.y-q.y,d=Math.hypot(dx,dy)||1,sq=Math.min(1,d/(.4*RAD*R));
-    crests.set([p.x,Hh-p.y,dx/d,dy/d,(9+1.6*Math.min(4,v.H))*(.4+.6*sq),Math.sin(Math.PI*Math.min(1,c.age/c.life))*(.6+.35*smooth(1,3.5,v.H))*smooth(.2,.5,p.z),1,0],n++*8);
+    const hs=Math.min(1,Math.sin(Math.PI*Math.min(1,c.age/c.life))*2)*smooth(.2,.5,p.z)*show,str=smooth(.8,3.6,v.H);
+    if(sets||still)crests.set([p.x,Hh-p.y,dx/d,dy/d,sets?3.6+1.6*str:(15+13*str)*(.6+.4*sq),hs*(.7+.3*str),sets?3:5,str],n++*8);
+    else crests.set([p.x,Hh-p.y,dx/d,dy/d,(only?13+4.5*Math.min(4,v.H):9+1.8*Math.min(4,v.H))*(.4+.6*sq),Math.sin(Math.PI*Math.min(1,c.age/c.life))*((only?.8:.6)+(only?.2:.35)*smooth(.7,3,v.H))*smooth(.2,.5,p.z)*show,1,smooth(.8,3.6,v.H)],n++*8);
   }
   return n;
 }
 function frame(ms){
   const dt=Math.min(.05,(ms-last)/1000||0);last=ms;
-  if(st.play){let n=st.t+dt*RATE*st.speed;if(n>=FULL)n=nowH;const k=frameAt(n);if(cur[k]&&cur[k+1])st.t=n;if(++tick%4===0)readout()}
+  if(st.play){let n=st.t+dt*RATE();if(n>=FULL){n=nowH;slide(nowH-6)}if(n>win+SPAN*.6)slide(n-SPAN*.6);const k=frameAt(n);if(cur[k]&&cur[k+1])st.t=n;if(++tick%4===0)readout()}
   if(tick2++%20===0)pump();
   if(!held){if(!touched)turn(vx*dt*60,0);else if(Math.abs(vx)+Math.abs(vy)>.003){turn(vx*dt*60,vy*dt*60);const k=.95**(dt*60);vx*=k;vy*=k}}
   if(fly){const k=1-.0025**dt,a=wrap(fly.lon-st.lon),b=fly.lat-st.lat;turn(a*k,b*k);st.zoom+=(Math.max(st.zoom,1.8)-st.zoom)*k;if(Math.abs(a)+Math.abs(b)<.2)fly=null}
+  edge(dt);const cover=wide.matches?0:deck.offsetHeight;if(cover!==sheetH){sheetH=cover;document.documentElement.style.setProperty('--sheet',cover+'px');layout()}
+  lift+=(sheetH-lift)*(calm?1:1-.0008**dt);
   render(ms/1000);moveMarks();requestAnimationFrame(frame);
 }
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false});
@@ -663,7 +845,8 @@ cv.addEventListener('webglcontextrestored',()=>setup());
 async function boot(){
   const keep=k=>{try{return localStorage.getItem(k)}catch{return null}};
   try{if(!gl)throw Error('no WebGL 2');setup()}catch(e){console.error(e);$('note').textContent='This browser cannot draw the globe. The forecast below still works.'}
-  setLook(keep('look')||'reef');setLow(+(keep('minPeriod')||10));setTall(+(keep('minHeight')||0));setDir(true);setChop(keep('chop')==='on');setPlay(st.play);setSpeed(+(keep('speed')||1));
+  headH=100;setSize(0);peekH=214;sheetH=lift=wide.matches?0:deck.offsetHeight;document.documentElement.style.setProperty('--sheet',sheetH+'px');layout();
+  setLook(keep('look')||'reef');setLow(+(keep('minPeriod')||10));setTall(+(keep('minHeight')||0));setPatch(keep('bluepatch')==='on');setSwellStyle(keep('swellmark')||'symbols');setChop(keep('windwaves')==='on',keep('windmark'));setPlay(st.play);setSpeed(+(keep('speed')||1));
   if(!window.DecompressionStream){$('note').textContent='Please update your phone or browser: this app needs iOS 16.4 or newer.';return}
   try{
     const get=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw Error(u+' '+r.status);return r.json()};
@@ -672,8 +855,12 @@ async function boot(){
   }catch(e){console.error(e);info=null;$('note').textContent='The forecast did not load. Check your connection and reopen.';return}
   start=new Date(info.run);nowH=Math.min(FULL,Math.max(0,(Date.now()-start)/36e5));st.t=nowH;
   $('note').textContent=nowH>30?`Forecast is ${Math.round(nowH/24)} days old`.replace('1 days','1 day'):`Updated ${say((new Date(info.built)-start)/36e5,phone)}`;
+  $('s-about').textContent=$('note').textContent;slide(nowH-6);
   addMarks();const s=SPOTS.find(x=>x.name===keep('spot'))||SPOTS[0];st.lat=Math.max(-60,Math.min(60,s.lat-4));st.lon=wrap(s.lon-18);
-  st.spot=s;setLayer(keep('layer')||'long');layout();
+  st.spot=s;setLayer(keep('layer')||'long');
+  /* Measure the panel now that it has something in it, without showing the change */
+  head2.style.transition=line.style.transition='none';head2.style.height='auto';headH=head2.offsetHeight;draw(headH);peekH=deck.offsetHeight;setSize(0);sheetH=lift=wide.matches?0:deck.offsetHeight;document.documentElement.style.setProperty('--sheet',sheetH+'px');layout();
+  requestAnimationFrame(()=>head2.style.transition=line.style.transition='');new ResizeObserver(()=>{chart();fit()}).observe($('graph'));
   const ro=new ResizeObserver(layout);ro.observe($('stage'));requestAnimationFrame(frame);
 }
 boot();
