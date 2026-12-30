@@ -60,7 +60,7 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
 </style>
 <main id="stage">
   <canvas id="globe" tabindex="0" role="application" aria-label="Globe of swell period. Drag or use the arrow keys to turn it, plus and minus to zoom."></canvas>
-  <div id="marks"></div>
+  <div id="marks"><div id="fan"></div></div>
   <header><div><h1>Forerunner</h1><p id="note">Loading the forecast</p></div></header>
   <button id="legend" aria-label="Swell period colours. Open the filter"><b id="lname">Swell period</b><span class="ramp" id="lramp"><i id="ldim"></i></span><span class="nums" id="lnums"></span><span class="blue" id="lblue">Wind waves</span></button>
   <div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
@@ -147,6 +147,8 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
 #ticks span{position:absolute;transform:translateX(-50%)}
 #why{border:2px solid var(--line);font-weight:600;font-size:15px}
 @media(min-width:820px){#deck{inset:auto auto 16px 16px;width:400px;border-radius:22px}#legend,#zoom,#toast{bottom:16px}#legend{left:432px}#toast{left:432px;right:auto;bottom:130px}}
+#fan{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;visibility:hidden}
+#fan svg{position:absolute;left:-75px;top:-75px}
 </style>
 <section id="deck" aria-label="Forecast">
   <div id="peek">
@@ -171,7 +173,7 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
       <p class="sl" id="swellmarks-l">Swell</p><div class="seg four" id="swellmarks" role="group" aria-labelledby="swellmarks-l"><button data-k="off">Off</button><button data-k="streaks">Streaks</button><button data-k="symbols">Symbols</button></div>
       <p class="sl" id="windmarks-l">Wind waves</p><div class="seg four" id="windmarks" role="group" aria-labelledby="windmarks-l"><button data-k="off">Off</button><button data-k="streaks">Streaks</button><button data-k="symbols">Symbols</button></div>
       <button class="toggle" id="patch" role="switch">Blue patch under wind waves</button>
-      <p class="hint" id="nearhint"></p></div></div>
+      <p class="hint" id="nearhint"></p><p class="hint" id="opento"></p></div></div>
     <div class="row"><button data-r="filter">Filter<span id="s-filter"></span></button><div class="in" id="r-filter" hidden>
       <label class="sl" for="low" id="lowtext"></label><div class="bar"><div id="scale"><div id="dim"></div></div><input id="low" type="range" min="4" max="22" step="1" value="10"></div><div id="ticks"></div>
       <label class="sl" for="tall" id="talltext"></label><input id="tall" type="range" min="0" max="6" step="0.5" value="0"></div></div>
@@ -180,7 +182,8 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
       <div class="seg" id="speeds" role="group" aria-label="Animation speed"><button data-k="1">Normal speed</button><button data-k="2">Fast</button></div></div></div>
     <div class="row"><button data-r="about">About<span id="s-about"></span></button><div class="in" id="r-about" hidden>
       <p>Swell, wind waves and wind come from NOAA's GFS wave forecast, read at the nearest sea point to each spot. Open-ocean swell: you know your break. Forecasts more than a week ahead are an early outlook.</p>
-      <p>Not affiliated with NOAA. Not for safety decisions.</p>
+      <p>Zoomed in, colour fades where land blocks the swell. The white fan shows which way your spot is open to the sea. Both are straight-line guides: real swell also bends around headlands.</p>
+      <p>Coastlines: Natural Earth. Not affiliated with NOAA. Not for safety decisions.</p>
       <button id="why" aria-haspopup="dialog">Swell or wind waves?</button></div></div>
   </div></div>
 </section>
@@ -237,8 +240,6 @@ dialog .fine{font-size:14px;margin:12px 0 4px;text-align:center}
   <button class="go" id="kclose">Got it</button>
 </dialog>
 
-<script>window.echarts={registerMap:(n,g)=>{window.WORLD=g}}</script>
-<script src="https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/js/world.js" charset="utf-8"></script>
 <script>
 {
 const $=id=>document.getElementById(id), RAD=Math.PI/180, KM=6371, FULL=384, GAP=6, FRAMES=65, STEP=3, GW=720, GH=320, WEEK=168;
@@ -268,31 +269,48 @@ const pct=t=>(t-4)/18*100;
 const paintKey=()=>{$('scale').style.background=$('lramp').style.background='linear-gradient(90deg,'+RAMP.map(([t,c],i)=>c+' '+pct(t)+'%'+(THEMES[look].step?' '+pct(RAMP[i+1]?.[0]??22)+'%':'')).join()+')'};
 $('ticks').innerHTML=$('lnums').innerHTML=[6,10,14,18,21].map(t=>`<span style="left:${pct(t)}%">${t}s</span>`).join('');
 
-/* ---- Coastlines: decode the packed map, paint land masks ---- */
-function rings(){
-  if(!window.WORLD)return [];
-  const out=[],packed=WORLD.UTF8Encoding!==false&&typeof WORLD.features[0].geometry.coordinates[0]!=='object';
-  const dec=(s,o)=>{if(typeof s!=='string')return s;const r=[];let x=o[0],y=o[1];
-    for(let i=0;i<s.length-1;i+=2){let a=s.charCodeAt(i)-64,b=s.charCodeAt(i+1)-64;x+=(a>>1)^-(a&1);y+=(b>>1)^-(b&1);r.push([x/1024,y/1024])}return r};
-  for(const f of WORLD.features){const g=f.geometry,e=g.encodeOffsets;
-    if(g.type==='Polygon')g.coordinates.forEach((r,i)=>r&&out.push(dec(r,e?.[i])));
-    else g.coordinates.forEach((p,i)=>p.forEach((r,j)=>r&&out.push(dec(r,e?.[i]?.[j]))));}
-  return out.filter(r=>r&&r.length>2);
+/* ---- Coastlines: Natural Earth. The 1:50m map covers the globe; the detailed 1:10m one arrives when you zoom in ----
+   A coast is a list of shapes, each a list of rings (outline first, then lakes), each a flat list of lon, lat */
+function shapes(topo){
+  const [sx,sy]=topo.transform.scale,[ox,oy]=topo.transform.translate;
+  const arcs=topo.arcs.map(a=>{const o=new Float32Array(a.length*2);let x=0,y=0;a.forEach((p,i)=>{x+=p[0];y+=p[1];o[i*2]=x*sx+ox;o[i*2+1]=y*sy+oy});return o});
+  const ring=list=>{const out=[];for(const n of list){const a=arcs[n<0?~n:n],m=a.length/2;for(let i=out.length?1:0;i<m;i++){const k=n<0?m-1-i:i;out.push(a[k*2],a[k*2+1])}}
+    const p=Float32Array.from(out);let l=1e9,b=1e9,r=-1e9,t=-1e9;for(let i=0;i<p.length;i+=2){l=Math.min(l,p[i]);r=Math.max(r,p[i]);b=Math.min(b,p[i+1]);t=Math.max(t,p[i+1])}p.box=[l,b,r,t];return p};
+  const out=[];for(const g of topo.objects.land.geometries??[topo.objects.land])for(const p of g.type==='Polygon'?[g.arcs]:g.arcs)out.push(p.map(ring));
+  return out;
 }
-const LAND=rings();
-if(!LAND.length)$('note').textContent='Coastlines did not load';
-function paint(w,h,minArea){
-  const c=document.createElement('canvas');c.width=w;c.height=h;
-  const x=c.getContext('2d',{willReadFrequently:!!minArea});x.fillStyle='#000';x.fillRect(0,0,w,h);x.fillStyle=x.strokeStyle='#fff';x.lineWidth=.7;
-  for(const r of LAND){
-    if(minArea){let a=0;for(let i=0,j=r.length-1;i<r.length;j=i++)a+=r[j][0]*r[i][1]-r[i][0]*r[j][1];if(Math.abs(a/2)<minArea)continue}
-    x.beginPath();for(const [lo,la] of r)x.lineTo((lo+180)/360*w,(90-la)/180*h);x.closePath();x.fill();x.stroke();
+async function coast(scale){
+  for(let go=0;;go++)try{const m=await import(`https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-${scale}.json/+esm${go?'?again='+go:''}`);return shapes(m.default??m)}
+  catch(e){if(go>2)throw e;await new Promise(f=>setTimeout(f,1500*(go+1)))}
+}
+let LAND=[],SHARP=null;
+/* Paint the land inside a box {l,t,w,h} in degrees (left, top, width, height) in white on black */
+function paint(w,h,list,box,c=document.createElement('canvas')){
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+  const x=c.getContext('2d',{willReadFrequently:w<=2048&&h<=1024});x.fillStyle='#000';x.fillRect(0,0,w,h);x.fillStyle=x.strokeStyle='#fff';x.lineWidth=.7;
+  const r=box.l+box.w,b=box.t-box.h,kx=w/box.w,ky=h/box.h;
+  for(const shape of list)for(const off of [-360,0,360]){
+    const [a0,b0,a1,b1]=shape[0].box;if(a1+off<box.l||a0+off>r||b1<b||b0>box.t)continue;
+    x.beginPath();
+    for(const p of shape){const n=p.length,L=box.l-off,R=r-off,side=i=>(p[i]<L?1:p[i]>R?2:0)|(p[i+1]>box.t?4:p[i+1]<b?8:0);
+      /* Skip runs of points that all lie beyond the same edge: they cannot change what is inside */
+      let was=side(n-2),now=side(0);
+      for(let i=0;i<n;i+=2){const next=side(i+2<n?i+2:0);if(!(was&now&next)){x.lineTo((p[i]-L)*kx,(box.t-p[i+1])*ky);was=now}now=next}
+      x.closePath()}
+    x.fill('evenodd');x.stroke();
   }
   return c;
 }
-const fine=paint(2048,1024,0),fineData=fine.getContext('2d').getImageData(0,0,2048,1024).data;
+const GLOBAL={l:-180,t:90,w:360,h:180};let fineData=null;
+const pixels=c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,o=new Uint8Array(d.length/4);for(let i=0;i<o.length;i++)o[i]=d[i*4];return o};
 const wrap=l=>((l+180)%360+360)%360-180;
-const at=(d,w,h,lat,lon)=>d[4*(Math.min(h-1,Math.max(0,(90-lat)/180*h|0))*w+Math.min(w-1,(wrap(lon)+180)/360*w|0))]>127;
+/* Is this point land? Uses the close-up coastline where there is one */
+function dry(lat,lon){
+  const b=near2.box;if(b&&near2.px){const u=((lon-b.l)%360+360)%360/b.w,v=(b.t-lat)/b.h;if(u<1&&v>=0&&v<1)return near2.px[(v*SMALL|0)*SMALL+(u*SMALL|0)]>127}
+  return !!fineData&&fineData[Math.min(1023,Math.max(0,(90-lat)/180*1024|0))*2048+Math.min(2047,(wrap(lon)+180)/360*2048|0)]>127;
+}
+/* The close-up: a box around the view with its own coastline, its own swell picture and NOAA's full quarter-degree data */
+const SMALL=512,SHARPN=2048,LOCAL=384,near2={box:null,px:null,canvas:null,small:null,at:0,key:'',tint:0};
 
 /* ---- The forecast ----
    build_forecast.py writes one small file per layer every 6 hours of forecast, plus exact 3-hourly readings for each spot.
@@ -345,6 +363,33 @@ async function fetchFrame(k,mine,wind){
   }finally{active--;pump()}
 }
 let fails=0,pinWait=0;
+/* Close-up tiles: 30 x 40 degrees, eight map frames a file plus the first of the next, a quarter degree a cell */
+const TW=120,TH=160,TF=9,tiles=new Map(),waiting=new Set();let tileFails=0;
+async function fetchTile(key,mine){
+  waiting.add(key);
+  try{const res=await fetch(`data/${info.folder}/close/${key}.bin`);if(!res.ok)throw Error(res.status);
+    const raw=new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    for(let i=0;i<raw.length;i+=TW)for(let x=i+1;x<i+TW;x++)raw[x]+=raw[x-1];
+    tiles.set(key,raw);tileFails=0;if(tiles.size>36)tiles.delete(tiles.keys().next().value);
+  }catch(e){console.error('tile',key,e);tileFails++;await new Promise(f=>setTimeout(f,4000))}
+  waiting.delete(key);
+}
+/* Put together the quarter-degree data around the box for frames k and k+1, or null until it has arrived */
+function region(k){
+  const b=near2.box;if(!info?.close||tileFails>6||b.h>26)return null; /* further out, the half-degree map is as good, and lighter */
+  const mx=4/Math.max(.25,Math.cos((b.t-b.h/2)*RAD)),part=Math.min(7,k>>3);
+  const c0=Math.floor((b.l+180-mx)*4),c1=Math.ceil((b.l+b.w+180+mx)*4),r0=Math.max(0,Math.floor((80-b.t-4)*4)),r1=Math.min(639,Math.ceil((80-b.t+b.h+4)*4));
+  if(r1<=r0||c1-c0>1400)return null;
+  const want=[];for(let r=Math.floor(r0/TH);r<=Math.floor(r1/TH);r++)for(let c=Math.floor(c0/TW);c<=Math.floor(c1/TW);c++)want.push([r,c,`${layer}/${r*12+(c%12+12)%12}_`]);
+  let all=true;for(const [,,n] of want){const key=n+part;if(!tiles.has(key)){all=false;if(!waiting.has(key)&&waiting.size<6)fetchTile(key)}else{const v=tiles.get(key);tiles.delete(key);tiles.set(key,v)}}
+  if(all&&st.play&&k%8>4&&part<7)for(const [,,n] of want){const key=n+(part+1);if(!tiles.has(key)&&!waiting.has(key)&&waiting.size<3)fetchTile(key)}
+  if(!all)return null;
+  const w=c1-c0+1,h=r1-r0+1,out=[0,1].map(()=>new Uint8Array(w*h*4));
+  for(const [tr,tc,n] of want){const D=tiles.get(n+part);
+    const x0=Math.max(c0,tc*TW),x1=Math.min(c1,tc*TW+TW-1),y0=Math.max(r0,tr*TH),y1=Math.min(r1,tr*TH+TH-1);
+    for(const f of [0,1])for(let p=0;p<3;p++){const base=((k-part*8+f)*3+p)*TW*TH;for(let y=y0;y<=y1;y++)for(let x=x0,i=((y-r0)*w+x0-c0)*4+p,q=base+(y-tr*TH)*TW+x0-tc*TW;x<=x1;x++,i+=4)out[f][i]=D[q++]}}
+  return{l:c0/4-180,t:80-r0/4,w,h,frames:out};
+}
 function pump(){
   if(!info||fails>8)return;const k0=frameAt(st.t);
   const want=st.spot===pin?FRAMES:Math.min(FRAMES,10); /* two and a half days ahead, to save mobile data */
@@ -370,28 +415,42 @@ precision highp float;precision highp int;
 out vec4 o;
 `;
 /* pass 1: the swell field right now, on a flat map */
-const FIELD=HEAD+`uniform highp sampler2D now,next;uniform float t;
-vec4 cell(int k,ivec2 c){c.x=(c.x+${GW})%${GW};if(c.y<0||c.y>=${GH})return vec4(0);
+const FIELD=HEAD+`uniform highp sampler2D now,next,land;uniform float t,shade;
+uniform vec4 box,grid;uniform vec2 px;uniform ivec2 dim; /* box: left, top, width, height drawn. grid: left, top, cells per degree, half-cell offset */
+vec4 cell(int k,ivec2 c){if(dim.x==${GW})c.x=(c.x+${GW})%${GW};if(c.x<0||c.x>=dim.x||c.y<0||c.y>=dim.y)return vec4(0);
  vec3 v=(k==0?texelFetch(now,c,0):texelFetch(next,c,0)).rgb*255.;if(v.r<.5)return vec4(0);
  float d=floor(v.b/4.+.01)/64.*2.*PI;return vec4(v.r/10.,v.g/20.,-sin(d),-cos(d));}
 /* period, height, heading; weight comes back separately */
-vec4 look1(int k,vec2 ll,out float w){vec2 g=vec2((ll.x+180.)*2.-.5,(80.-ll.y)*2.-.5),b=floor(g),f=g-b;vec4 s=vec4(0);w=0.;
+vec4 look1(int k,vec2 ll,out float w){vec2 g=vec2(mod(ll.x-grid.x+720.,360.),grid.y-ll.y)*grid.z-grid.w,b=floor(g),f=g-b;vec4 s=vec4(0);w=0.;
+ if(shade>0.){ /* close up: the swell that fills most of this corner, so the line between two swells is smooth */
+  vec4 c[4];float v[4],best=0.,all=0.;int n=0;
+  for(int i=0;i<4;i++){int x=i&1,y=i>>1;c[i]=cell(k,ivec2(b)+ivec2(x,y));v[i]=(x==1?f.x:1.-f.x)*(y==1?f.y:1.-f.y);if(c[i].x>0.)all+=v[i];}
+  for(int i=0;i<4;i++){if(c[i].x<=0.)continue;float m=0.;for(int j=0;j<4;j++)if(c[j].x>0.&&abs(c[j].x-c[i].x)<2.)m+=v[j];if(m>best+.001){best=m;n=i;}}
+  for(int j=0;j<4;j++)if(c[j].x>0.&&abs(c[j].x-c[n].x)<2.){s+=c[j]*v[j];w+=v[j];}
+  if(all<=.02||w<=0.){w=0.;return vec4(0);}s/=w;w=all;return s;}
  float t0=cell(k,ivec2(floor(g+.5))).x; /* never average two different swells */
  for(int j=0;j<2;j++)for(int i=0;i<2;i++){vec4 c=cell(k,ivec2(b)+ivec2(i,j));float v=(i==1?f.x:1.-f.x)*(j==1?f.y:1.-f.y);if(c.x>0.&&(t0==0.||abs(c.x-t0)<2.)){s+=c*v;w+=v;}}
  return w>.02?s/w:vec4(0);}
 vec4 carried(int k,vec2 p,float h,out float w){vec4 a=look1(k,p,w);if(w<.02)return a;
  float d=h*${CG}*a.x/111.2,w2;vec4 b=look1(k,p-vec2(a.z/max(.2,cos(p.y/180.*PI)),a.w)*d,w2);if(w2<.02)return a;
  return abs(a.x-b.x)<2.?mix(a,b,w2):w2>.5?b:a;} /* keep this point's own coverage, so edges stay clean */
+/* How much of the swell reaches here in a straight line: nine parts, spread 30 degrees either side, stopped by land within 120 km */
+float reach(vec2 p,vec2 to){float open=0.;for(int i=-2;i<=2;i++){float a=float(i)*.262,s=sin(a),c=cos(a),hit=0.,d=5.;vec2 u=-vec2(to.x*c-to.y*s,to.x*s+to.y*c)/111.2;u.x/=max(.2,cos(p.y/180.*PI));
+  for(int k=0;k<13;k++){d*=1.28;vec2 q=p+u*d;hit=max(hit,smoothstep(.35,.75,textureLod(land,vec2(q.x/360.+.5,.5-q.y/180.),clamp(log2(d*.028),0.,3.)).r)*(1.-smoothstep(55.,125.,d)));}
+  open+=(1.-hit)*float(3-abs(i));}return open/9.;}
 void main(){
- vec2 p=vec2(gl_FragCoord.x/1440.*360.-180.,90.-gl_FragCoord.y/720.*180.);
+ vec2 p=vec2(box.x+gl_FragCoord.x/px.x*box.z,box.y-gl_FragCoord.y/px.y*box.w);
  float f=t,wa,wb;
  vec4 A=carried(0,p,f*${GAP}.,wa),B=carried(1,p,(f-1.)*${GAP}.,wb);
  float u=smoothstep(.25,.75,f),a=(1.-u)*wa,b=u*wb,w=a+b;if(a>0.&&b>0.&&abs(A.x-B.x)>2.){if(a>b)b=0.;else a=0.;}float ab=a+b;vec4 v=w>.02&&ab>0.?(A*a+B*b)/ab:vec4(0);
- o=vec4(v.x/25.,min(1.,v.y/12.),min(1.,w),1);
+ o=vec4(v.x/25.,min(1.,v.y/12.),min(1.,w),shade>0.&&v.x>0.?reach(p,normalize(v.zw+1e-5)):1.);
 }`;
 /* pass 2: the globe */
-const GLOBE=HEAD+`uniform sampler2D field,land,ramp,gust0,gust1;uniform vec2 mid,view;uniform float R,low,tall,blow,when;uniform vec3 mark,deep;uniform vec3 base,sky0,sky1,air;
+const GLOBE=HEAD+`uniform sampler2D field,land,ramp,gust0,gust1,field2,land2;uniform vec4 box;uniform float local,fineness;uniform vec2 mid,view;uniform float R,low,tall,blow,when;uniform vec3 mark,deep;uniform vec3 base,sky0,sky1,air;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+vec3 paint(vec4 f){float T=f.r*25.,H=f.g*12.*mix(.3,1.,f.a);
+ vec3 k=mix(base,texture(ramp,vec2((T-4.)/18.,.5)).rgb,.3+.7*smoothstep(.3,2.2,H))*(.84+.3*smoothstep(1.,7.,H));
+ return mix(base*.9,k,smoothstep(.35,.8,f.b)*smoothstep(low-.5,low+.1,T)*smoothstep(tall-.2,tall+.05,H+.01)*mix(.12,1.,smoothstep(.05,.8,f.a)));}
 void main(){
  vec2 q=(gl_FragCoord.xy-mid)/R;float r=length(q);
  vec3 sky=mix(sky0,sky1,exp(-max(0.,r-1.)*2.2));
@@ -405,15 +464,19 @@ void main(){
  /* soft five-tap read so half-degree cells do not show when zoomed in */
  vec2 e=vec2(.6/1440.,.6/720.);vec3 c=vec3(0);
  for(int i=0;i<5;i++){vec2 d=i==0?vec2(0):i==1?e:i==2?-e:i==3?vec2(e.x,-e.y):vec2(-e.x,e.y);
-  vec4 f=texelFetch(field,ivec2(mod((uv+d)*vec2(1440,720),vec2(1440,720))),0);float T=f.r*25.,H=f.g*12.;
-  vec3 k=mix(base,texture(ramp,vec2((T-4.)/18.,.5)).rgb,.3+.7*smoothstep(.3,2.2,H))*(.84+.3*smoothstep(1.,7.,H));
-  c+=mix(base*.9,k,smoothstep(.35,.8,f.b)*smoothstep(low-.5,low+.1,T)*smoothstep(tall-.2,tall+.05,H+.01))*(i==0?.32:.17);}
+  c+=paint(texelFetch(field,ivec2(mod((uv+d)*vec2(1440,720),vec2(1440,720))),0))*(i==0?.32:.17);}
+ /* the close-up box, blended in at its edges */
+ vec2 m=vec2(mod(p.x/PI*180.-box.x+720.,360.)/box.z,(box.y-p.y/PI*180.)/box.w);
+ float in2=local>0.?local*smoothstep(0.,.03,min(min(m.x,1.-m.x),min(m.y,1.-m.y))):0.;
+ if(in2>0.){vec2 g=vec2(.09/max(.2,cos(p.y)),.09)/box.zw;vec3 k=vec3(0);
+  for(int i=0;i<9;i++){float a=float(i)*1.5708+(i>4?.7854:0.);k+=paint(texture(field2,m+(i==0?0.:i>4?1.4:.75)*vec2(cos(a),sin(a))*g))*(i==0?.2:i>4?.08:.12);}
+  c=mix(c,k,in2);}
  /* wind waves: a contrasting tint over the swell, stronger where they are bigger */
  float north=(80.-(.5-uv.y)*180.)/160.;
  if(blow>0.&&north>0.&&north<1.){vec2 g=vec2(uv.x,north);float w=mix(texture(gust0,g).r,texture(gust1,g).r,when)*12.75;
   c=mix(c,mix(mark,deep,smoothstep(1.4,4.5,w)),blow*smoothstep(.8,2.4,w)*(.3+.42*smoothstep(1.2,4.5,w)));}
  float lod=log2(max(1.,2048./(2.*PI*R*max(z,.3))));
- float L=textureLod(land,uv,lod).r,near=textureLod(land,uv,4.5).r;
+ float L=textureLod(land,uv,lod).r;if(in2>0.)L=mix(L,textureLod(land2,m,fineness).r,in2);float near=textureLod(land,uv,4.5).r;
  L=smoothstep(.35,.65,L);
  vec3 earth=mix(vec3(.6,.52,.41),vec3(.75,.66,.53),near);
  c=mix(c,earth,L);
@@ -448,7 +511,7 @@ void main(){bool wind=mod(kind.x,2.)>.5;vec3 col=wind?mix(dash,dash2,kind.y):vec
   d=min(d,min(seg(q,vec2(0),vec2(-7.,6.)),seg(q,vec2(0),vec2(-7.,-6.))));
   line=smoothstep(2.5,1.1,d);shade=.6*smoothstep(5.,1.8,d);}
  line*=w;shade*=w*(1.-line);o=vec4(col*line+vec3(.02,.1,.13)*shade,line+shade);}`;
-let pair=[],gustTex=[],gustHeld=[null,null],held2=[null,null],fieldTex,ready=false,U={},fbo;const FW=1440,FH=720;let crestVAO,crestBuf;
+let landTex,box2Tex=[],land2Tex,field2Tex,fbo2,pair=[],gustTex=[],gustHeld=[null,null],held2=[null,null],fieldTex,ready=false,U={},fbo;const FW=1440,FH=720;let crestVAO,crestBuf;
 function prog(fs,vs=VS){const p=gl.createProgram();for(const [k,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(k);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)&&!gl.isContextLost())throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
   gl.linkProgram(p);return new Proxy({p},{get:(o,k)=>k in o?o[k]:o[k]=gl.getUniformLocation(p,k)})}
 function tex(unit,wx,filter,fill){const x=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,x);fill();
@@ -464,12 +527,79 @@ function setup(){
   gustHeld=[null,null];
   const ft=fieldTex=tex(1,gl.REPEAT,gl.LINEAR,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,FW,FH,0,gl.RGBA,gl.UNSIGNED_BYTE,null));
   const sharp=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE));
-  tex(2,gl.REPEAT,gl.LINEAR_MIPMAP_LINEAR,()=>{gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,paint(sharp,sharp/2,0));gl.generateMipmap(gl.TEXTURE_2D)});
+  landTex=tex(2,gl.REPEAT,gl.LINEAR_MIPMAP_LINEAR,()=>{gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,paint(sharp,sharp/2,LAND,GLOBAL));gl.generateMipmap(gl.TEXTURE_2D)});
   tex(3,gl.CLAMP_TO_EDGE,gl.LINEAR,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,512,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null));
+  for(const i of [0,1])box2Tex[i]=tex(7+i,gl.CLAMP_TO_EDGE,gl.NEAREST,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null));
+  land2Tex=tex(9,gl.CLAMP_TO_EDGE,gl.LINEAR_MIPMAP_LINEAR,()=>{gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,1,1,0,gl.RED,gl.UNSIGNED_BYTE,null)});
+  field2Tex=tex(10,gl.CLAMP_TO_EDGE,gl.LINEAR,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,LOCAL,LOCAL,0,gl.RGBA,gl.UNSIGNED_BYTE,null));
+  fbo2=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo2);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,field2Tex,0);
+  near2.box=near2.px=null;near2.key='';near2.tint=0;
   fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,ft,0);
-  gl.useProgram(U.f.p);gl.uniform1i(U.f.now,0);gl.uniform1i(U.f.next,4);
-  gl.useProgram(U.g.p);gl.uniform1i(U.g.field,1);gl.uniform1i(U.g.land,2);gl.uniform1i(U.g.ramp,3);gl.uniform1i(U.g.gust0,5);gl.uniform1i(U.g.gust1,6);
+  gl.useProgram(U.f.p);gl.uniform1i(U.f.land,2);
+  gl.useProgram(U.g.p);gl.uniform1i(U.g.field,1);gl.uniform1i(U.g.land,2);gl.uniform1i(U.g.ramp,3);gl.uniform1i(U.g.gust0,5);gl.uniform1i(U.g.gust1,6);gl.uniform1i(U.g.field2,10);gl.uniform1i(U.g.land2,9);
   drawn=-1;ready=true;tint();
+}
+function drawField(x,box,px,src,shade){
+  gl.useProgram(U.f.p);gl.viewport(0,0,...px);gl.uniform1i(U.f.now,src.unit[0]);gl.uniform1i(U.f.next,src.unit[1]);gl.uniform4f(U.f.grid,...src.grid);gl.uniform2i(U.f.dim,...src.dim);
+  gl.uniform4f(U.f.box,box.l,box.t,box.w,box.h);gl.uniform2f(U.f.px,...px);gl.uniform1f(U.f.shade,shade);gl.uniform1f(U.f.t,x);gl.drawArrays(gl.TRIANGLES,0,3);
+}
+const COARSE={unit:[0,4],grid:[-180,80,2,.5],dim:[GW,GH]};
+/* The new coastline has arrived: paint it on the globe */
+function setCoast(list){
+  LAND=list;fineData=pixels(paint(2048,1024,LAND,GLOBAL));if(!ready)return;
+  const n=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE));gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,landTex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,paint(n,n/2,LAND,GLOBAL));gl.generateMipmap(gl.TEXTURE_2D);near2.box=null;fan();
+}
+/* ---- Zoomed in: keep a detailed box around the view ---- */
+const CLOSE=[5.5,7.5];let sharpAsked=false;
+function extent(){ /* half the height and width of what is on screen, in degrees */
+  const y=Math.max(midY(),Hh-midY())/R,x=W/2/R,h=Math.asin(Math.min(.9,Math.hypot(y,x*.5)))/RAD,c=Math.max(.2,Math.cos(Math.min(85,Math.abs(st.lat)+h)*RAD));return{h,w:Math.min(50,Math.asin(Math.min(.9,x))/RAD/c)};
+}
+function closeUp(ms,k){
+  if(st.zoom>2.4&&!sharpAsked){sharpAsked=true;coast('10m').then(l=>{SHARP=l;near2.box=null;fan()},e=>console.error('detailed coast',e))}
+  const want=smooth(...CLOSE,st.zoom);if(!want||!LAND.length){near2.tint=0;return}
+  const e=extent();let b=near2.box;
+  const off=b?Math.abs(wrap(b.l+b.w/2-st.lon)):0,up=b?Math.abs(b.t-b.h/2-st.lat):0;
+  const bad=!b||off+e.w>b.w/2||up+e.h>b.h/2||e.h*3.2<b.h;
+  if(bad&&!fly&&ms-near2.at>.25){near2.at=ms;
+    b=near2.box={w:e.w*2.7,h:e.h*2.7};b.l=st.lon-b.w/2;b.t=st.lat+b.h/2;near2.key='';
+    const c=near2.canvas=paint(SHARPN,SHARPN,SHARP||LAND,b,near2.canvas||undefined);
+    gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,land2Tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);
+    const s=near2.small??=Object.assign(document.createElement('canvas'),{width:SMALL,height:SMALL});s.getContext('2d',{willReadFrequently:true}).drawImage(c,0,0,SMALL,SMALL);near2.px=pixels(s)}
+  if(!b||!cur[k]||!cur[k+1])return;
+  near2.tint=want;
+  const where=`${b.l},${b.t},${b.h},${layer},${k}`;
+  if(near2.where!==where||!near2.src){const g=region(k);near2.where=where;near2.src=g?{unit:[7,8],grid:[g.l,g.t,4,0],dim:[g.w,g.h]}:null;
+    if(g)g.frames.forEach((D,i)=>{gl.activeTexture(gl.TEXTURE7+i);gl.bindTexture(gl.TEXTURE_2D,box2Tex[i]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,g.w,g.h,0,gl.RGBA,gl.UNSIGNED_BYTE,D)})}
+  const key=where+Math.round(st.t*12)+!!near2.src+LAND.length;if(near2.key===key)return;near2.key=key;
+  gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,null);gl.bindFramebuffer(gl.FRAMEBUFFER,fbo2);
+  drawField(st.t/GAP-k,b,[LOCAL,LOCAL],near2.src||COARSE,1);gl.bindTexture(gl.TEXTURE_2D,field2Tex);
+}
+/* Land between here and where the swell comes from, within about 45 km */
+function hidden(lat,lon,v){
+  if(near2.tint<.5)return false;let n=0;const cs=Math.max(.2,Math.cos(lat*RAD));
+  for(const a of [-.35,0,.35]){const x=-(v.x*Math.cos(a)-v.y*Math.sin(a)),y=-(v.x*Math.sin(a)+v.y*Math.cos(a)),m=Math.hypot(x,y)||1;if([8,15,28,45].some(d=>dry(lat+y/m*d/111.2,lon+x/m*d/111.2/cs)))n++}
+  return n>1;
+}
+/* ---- Which way a spot is open: look out from it in 72 directions for land within 100 km ---- */
+const fanEl=$('fan');let fanFor=null;
+function openings(s){
+  const h=1.05,b={h:h*2,w:h*2/Math.max(.2,Math.cos(s.lat*RAD))};b.l=s.lon-b.w/2;b.t=s.lat+h;const N=420,px=pixels(paint(N,N,SHARP,b)),km=N/(h*2*111.2),land=(x,y)=>px[(y|0)*N+(x|0)]>127;
+  let from=null; /* the nearest sea on the side the spot faces */
+  for(let d=0;d<=12&&!from;d+=.6)for(let a=0;a<360&&!from;a+=10)if((s.face==null||Math.abs(wrap(a-s.face))<=60)&&!land(N/2+Math.sin(a*RAD)*d*km,N/2-Math.cos(a*RAD)*d*km))from=[N/2+Math.sin(a*RAD)*(d+1)*km,N/2-Math.cos(a*RAD)*(d+1)*km];
+  if(!from)return[];
+  const ok=Array.from({length:72},(_,i)=>{const a=i*5*RAD;for(let d=1.5;d<100;d+=.5)if(land(Math.min(N-1,Math.max(0,from[0]+Math.sin(a)*d*km)),Math.min(N-1,Math.max(0,from[1]-Math.cos(a)*d*km))))return false;return true});
+  if(ok.every(Boolean))return[]; /* no land found: nothing useful to show */
+  const out=[],z=ok.indexOf(false);for(let i=1,a=-1;i<=72;i++){const k=(z+i)%72;if(ok[k]){if(a<0)a=i}else if(a>=0){if(i-a>1)out.push([(z+a)*5-2.5,(z+i-1)*5+2.5]);a=-1}}
+  return out;
+}
+function fan(){
+  const s=st.spot;fanFor=null;fanEl.innerHTML='';$('opento').textContent='';if(!s||s===pin||!SHARP)return;
+  const o=s.open??=openings(s);if(!o.length)return;fanFor=s;
+  const P=a=>`${(74*Math.sin(a*RAD)).toFixed(1)} ${(-74*Math.cos(a*RAD)).toFixed(1)}`;
+  fanEl.innerHTML=`<svg width="150" height="150" viewBox="-75 -75 150 150"><defs><radialGradient id="fg" gradientUnits="userSpaceOnUse" r="74" cx="0" cy="0"><stop offset=".1" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity=".04"/></radialGradient></defs>`+
+    o.map(([a,b])=>`<path d="M0 0L${P(a)}A74 74 0 ${b-a>180?1:0} 1 ${P(b)}Z" fill="url(#fg)"/>`).join('')+'</svg>';
+  $('opento').textContent=`${s.name} is open to swell from `+o.map(([a,b])=>way(a)===way(b)?way(a):`${way(a)} round to ${way(b)}`).join(', and ')+'.';
 }
 function tint(){
   if(!ready)return;const h=THEMES[look],rp=new Uint8Array(512*4);for(let i=0;i<512;i++)rp.set([...colour(4+(i+.5)/512*18),255],i*4);
@@ -542,6 +672,7 @@ function moveMarks(){
   if(sift++%8===0)declutter();
   for(const s of SPOTS)if(s.on||s.was){place(s.el,s.lat,s.lon,s.on);s.was=s.on}
   if(!pin.el.hidden)place(pin.el,pin.lat,pin.lon,true);
+  const f=fanFor===st.spot&&fanFor?smooth(6,9,st.zoom):0;fanEl.style.opacity=f;if(f)place(fanEl,fanFor.lat,fanFor.lon,true);else fanEl.style.visibility='hidden';
 }
 
 /* ---- Forecast panel ---- */
@@ -579,7 +710,7 @@ function pick(s){
   pin.el.hidden=s!==pin;st.spot=s;if(s!==pin)try{localStorage.setItem('spot',s.name)}catch{}
   $('name').textContent=s.name;
   series=[];for(let h=0;h<=FULL;h+=STEP)series.push({h,T:0,H:0,...spotAt(s,h),long:longAt(s,h)});
-  chart();show(st.t);readout();details();
+  chart();show(st.t);readout();details();fan();
 }
 /* Long swells ahead: the peaks of 13s or more, at least 18 hours apart */
 function peaks(){
@@ -714,8 +845,9 @@ function setTall(v){st.tall=v=Math.min(6,Math.max(0,v||0));$('tall').value=v;con
 $('tall').oninput=e=>setTall(+e.target.value);
 function setSpeed(v){st.speed=v===2?2:1;for(const b of $('speeds').children)b.setAttribute('aria-pressed',+b.dataset.k===st.speed);keepIt('speed',st.speed)}
 $('speeds').onclick=e=>{const k=e.target.dataset.k;if(k)setSpeed(+k)};
-const zoomTo=z=>{st.zoom=Math.min(7,Math.max(.8,z));touched=true};
-$('in').onclick=()=>zoomTo(st.zoom*1.5);$('out').onclick=()=>zoomTo(st.zoom/1.5);
+/* As close as 400 km across the screen */
+const closest=()=>Math.min(W,Hh)/400*KM/(radius()/st.zoom),zoomTo=z=>{st.zoom=Math.min(closest(),Math.max(.8,z));touched=true};
+$('in').onclick=()=>zoomTo(st.zoom*1.8);$('out').onclick=()=>zoomTo(st.zoom/1.8);
 $('looks').onclick=e=>{const k=e.target.dataset.k;if(k)setLook(k)};
 /* Which swell the map and chart show. "Longest" maps the longest-period waves at each point, swell or wind waves */
 function setLayer(k){
@@ -752,7 +884,7 @@ const turn=(a,b)=>{st.lon=wrap(st.lon+a);st.lat=Math.min(80,Math.max(-80,st.lat+
 cv.onpointerup=e=>{pts.delete(e.pointerId);gap=0;held=pts.size>0;if(calm)vx=vy=0;if(moved<8&&!held){vx=vy=0;const g=unproject(e.offsetX,e.offsetY);
   let hit=null,near=24;for(const s of SPOTS)if(s.on){const d=Math.hypot(s.px-e.offsetX,s.py-e.offsetY);if(d<near){near=d;hit=s}}
   if(hit)return pick(hit);
-  if(!g)return;if(at(fineData,2048,1024,g.lat,g.lon)){toast('That is land. Tap the sea to read its swell.');return}
+  if(!g)return;if(dry(g.lat,g.lon)){toast('That is land. Tap the sea to read its swell.');return}
   Object.assign(pin,g,{name:`${Math.abs(g.lat).toFixed(1)}°${g.lat<0?'S':'N'}, ${Math.abs(g.lon).toFixed(1)}°${g.lon<0?'W':'E'}`});pin.el.firstChild.textContent='Here';pin.el.classList.add('tag');pick(pin)}};
 cv.onpointercancel=e=>{pts.delete(e.pointerId);held=pts.size>0;gap=0};
 cv.addEventListener('wheel',e=>{e.preventDefault();zoomTo(st.zoom*Math.exp(-e.deltaY*.0015))},{passive:false});
@@ -766,14 +898,16 @@ function render(clock){
   const k=frameAt(st.t);
   if(drawn!==st.t&&cur[k]&&cur[k+1]){drawn=st.t;
     [cur[k],cur[k+1]].forEach((D,i)=>{if(held2[i]===D)return;held2[i]=D;gl.activeTexture(gl.TEXTURE0+i*4);gl.bindTexture(gl.TEXTURE_2D,pair[i]);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,GW,GH,gl.RGBA,gl.UNSIGNED_BYTE,D)});
-    gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,FW,FH);gl.useProgram(U.f.p);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);
-    gl.uniform1f(U.f.t,st.t/GAP-k);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindTexture(gl.TEXTURE_2D,fieldTex)}
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);
+    drawField(st.t/GAP-k,GLOBAL,[FW,FH],COARSE,0);gl.bindTexture(gl.TEXTURE_2D,fieldTex)}
+  closeUp(clock,k);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.useProgram(U.g.p);
   fade+=((st.low<=4?0:st.low)-fade)*(calm?1:.2);
   const tinted=chop&&patch&&gust[k]&&gust[k+1];
   if(tinted)[gust[k],gust[k+1]].forEach((D,i)=>{if(gustHeld[i]===D)return;gustHeld[i]=D;const h=new Uint8Array(GW*GH);for(let n=0;n<h.length;n++)h[n]=D[n*4+1];
     gl.activeTexture(gl.TEXTURE5+i);gl.bindTexture(gl.TEXTURE_2D,gustTex[i]);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,GW,GH,gl.RED,gl.UNSIGNED_BYTE,h)});
   blow+=((tinted?1:0)-blow)*(calm?1:.2);gl.uniform1f(U.g.blow,blow<.01?0:blow);if(tinted)gl.uniform1f(U.g.when,st.t/GAP-k);
+  const b=near2.box;gl.uniform1f(U.g.local,b?near2.tint:0);if(b){gl.uniform4f(U.g.box,b.l,b.t,b.w,b.h);gl.uniform1f(U.g.fineness,Math.log2(Math.max(1,SHARPN/b.h/(R*dpr*RAD))))}
   gl.uniform1f(U.g.low,fade);tallNow+=((st.tall||-1)-tallNow)*(calm?1:.2);gl.uniform1f(U.g.tall,tallNow);gl.uniform1f(U.g.R,R*dpr);
   gl.uniform2f(U.g.mid,cv.width/2,cv.height-midY()*dpr);gl.uniform2f(U.g.view,st.lon*RAD,st.lat*RAD);
   gl.drawArrays(gl.TRIANGLES,0,3);
@@ -785,14 +919,14 @@ function render(clock){
 /* Streaks are spread evenly: the screen is split into tiles and each tile keeps one alive */
 const MAXC=700,MAXF=1500,crests=new Float32Array((MAXC+MAXF)*8),riders=Array.from({length:MAXC},()=>({age:9,life:0}));let lastRide=0;
 /* Where the longest waves are wind waves, there is no swell to point at */
-const swellHere=(lat,lon)=>windy(lat,lon,st.t)?null:sample(lat,lon,st.t);
+const swellHere=(lat,lon)=>{const v=windy(lat,lon,st.t)?null:sample(lat,lon,st.t);return v&&!hidden(lat,lon,v)?v:null};
 function ride(clock){
   const dt=Math.min(.05,clock-lastRide);lastRide=clock;const show=near();let n=0;if(swellStyle==='off')return 0;
   const still=swellStyle==='symbols',sets=swellStyle==='crests',spread=still||sets?.5:1,tile=still?60:sets?78:Math.max(30,Math.sqrt(W*Hh/MAXC)),cols=Math.ceil(W/tile),want=Math.min(MAXC,cols*Math.ceil(Hh/tile)),carry=st.play?RATE()*CG/KM/RAD:0;
   for(let i=0;i<want;i++){const c=riders[i];
     c.age+=dt;
     if(c.age>c.life){const first=!c.life,g=unproject((i%cols+.5+(Math.random()-.5)*spread)*tile,((i/cols|0)+.5+(Math.random()-.5)*spread+(sets||still?i%cols%2*.5:0))*tile);c.life=(sets||still?4.5:2.6)+Math.random()*1.6;c.age=first?Math.random()*c.life:0;
-      if(!g||at(fineData,2048,1024,g.lat,g.lon)){c.v=null;c.life=.4;c.age=0;continue}
+      if(!g||dry(g.lat,g.lon)){c.v=null;c.life=.4;c.age=0;continue}
       c.lat=g.lat;c.lon=g.lon;c.v=swellHere(g.lat,g.lon);c.n=i}
     if(!c.v)continue;
     if(++c.n%10===0){const v=swellHere(c.lat,c.lon);if(!v||v.x*c.v.x+v.y*c.v.y<.6){c.life=Math.min(c.life,c.age+.3);continue}c.v=v}
@@ -801,11 +935,11 @@ function ride(clock){
     if(st.low>4&&v.T<st.low||v.H<Math.max(.4,st.tall))continue;
     const p=project(c.lat,c.lon);if(p.z<.2)continue;
     const q=project(c.lat+v.y*.4,c.lon+v.x*.4/Math.max(.2,Math.cos(c.lat*RAD)));let dx=q.x-p.x,dy=p.y-q.y;const d=Math.hypot(dx,dy)||1,sq=Math.min(1,d/(.4*RAD*R));
-    if(at(fineData,2048,1024,c.lat,c.lon))continue;
+    if(dry(c.lat,c.lon))continue;
     const al=Math.sin(Math.PI*Math.min(1,c.age/c.life))*(.45+.35*smooth(.5,4,v.H))*smooth(.2,.5,p.z)*show;
     const long=smooth(8,21,v.T),big=smooth(.4,4,v.H);
     /* The bigger marks need clear water around them */
-    if(sets||still){const b=(sets?14+38*long:10+9*long)/(R*RAD),cs=Math.max(.2,Math.cos(c.lat*RAD)),dry=(f,g)=>at(fineData,2048,1024,c.lat+(v.y*f-v.x*g)*b,c.lon+(v.x*f+v.y*g)*b/cs);if(dry(-1,0)||dry(-.4,.6)||dry(-.4,-.6)||dry(.2,0))continue}
+    if(sets||still){const b=(sets?14+38*long:10+9*long)/(R*RAD),cs=Math.max(.2,Math.cos(c.lat*RAD)),wet=(f,g)=>!dry(c.lat+(v.y*f-v.x*g)*b,c.lon+(v.x*f+v.y*g)*b/cs);if(!(wet(-1,0)&&wet(-.4,.6)&&wet(-.4,-.6)&&wet(.2,0)))continue}
     if(sets)crests.set([p.x,Hh-p.y,dx/d,dy/d,(4.5+15*long)*(.5+.5*sq),Math.min(1,Math.sin(Math.PI*Math.min(1,c.age/c.life))*1.8)*(.6+.4*big)*smooth(.2,.5,p.z)*show,2,0],n++*8);
     else if(still)crests.set([p.x,Hh-p.y,dx/d,dy/d,(26+20*long)*(.6+.4*sq),Math.min(1,Math.sin(Math.PI*Math.min(1,c.age/c.life))*2.4)*smooth(.2,.5,p.z)*show,4,long],n++*8);
     else crests.set([p.x,Hh-p.y,dx/d,dy/d,(7+v.T*1.15)*(.4+.6*sq),al,0,0],n++*8);
@@ -819,10 +953,10 @@ function windRide(clock,n){
   const still=windStyle==='symbols',sets=windStyle==='crests',only=!patch,tile=still?45:sets?34:Math.max(only?17:24,Math.sqrt(W*Hh/MAXF)),cols=Math.ceil(W/tile),want=Math.min(MAXF,cols*Math.ceil(Hh/tile)),carry=st.play?RATE()*CG/KM/RAD:0;
   for(let i=0;i<want;i++){const c=caps[i];c.age+=dt;
     if(c.age>c.life){const first=!c.life,g=unproject((i%cols+Math.random())*tile,((i/cols|0)+Math.random())*tile);c.life=(still?4.5:sets?2.6:1.8)+Math.random()*1.2;c.age=first?Math.random()*c.life:0;c.v=null;
-      const v=g&&!at(fineData,2048,1024,g.lat,g.lon)&&gustAt(g.lat,g.lon,st.t);if(!v||v.H<.8||only&&Math.random()>.2+.8*smooth(.7,3.2,v.H)){c.life=.4;c.age=0;continue}
+      const v=g&&!dry(g.lat,g.lon)&&gustAt(g.lat,g.lon,st.t);if(!v||v.H<.8||only&&Math.random()>.2+.8*smooth(.7,3.2,v.H)){c.life=.4;c.age=0;continue}
       c.v=v;c.lat=g.lat;c.lon=g.lon}
     if(!c.v)continue;const v=c.v,sp=calm||still?0:dt*7*(carry+.9/(R*RAD)),cs=Math.max(.2,Math.cos(c.lat*RAD));
-    c.lat+=v.y*sp;c.lon=wrap(c.lon+v.x*sp/cs);const p=project(c.lat,c.lon);if(p.z<.2||at(fineData,2048,1024,c.lat,c.lon))continue;
+    c.lat+=v.y*sp;c.lon=wrap(c.lon+v.x*sp/cs);const p=project(c.lat,c.lon);if(p.z<.2||dry(c.lat,c.lon))continue;
     const q=project(c.lat+v.y*.4,c.lon+v.x*.4/cs),dx=q.x-p.x,dy=p.y-q.y,d=Math.hypot(dx,dy)||1,sq=Math.min(1,d/(.4*RAD*R));
     const hs=Math.min(1,Math.sin(Math.PI*Math.min(1,c.age/c.life))*2)*smooth(.2,.5,p.z)*show,str=smooth(.8,3.6,v.H);
     if(sets||still)crests.set([p.x,Hh-p.y,dx/d,dy/d,sets?3.6+1.6*str:(15+13*str)*(.6+.4*sq),hs*(.7+.3*str),sets?3:5,str],n++*8);
@@ -848,6 +982,7 @@ async function boot(){
   headH=100;setSize(0);peekH=214;sheetH=lift=wide.matches?0:deck.offsetHeight;document.documentElement.style.setProperty('--sheet',sheetH+'px');layout();
   setLook(keep('look')||'reef');setLow(+(keep('minPeriod')||10));setTall(+(keep('minHeight')||0));setPatch(keep('bluepatch')==='on');setSwellStyle(keep('swellmark')||'symbols');setChop(keep('windwaves')==='on',keep('windmark'));setPlay(st.play);setSpeed(+(keep('speed')||1));
   if(!window.DecompressionStream){$('note').textContent='Please update your phone or browser: this app needs iOS 16.4 or newer.';return}
+  coast('50m').then(setCoast,e=>{console.error('coast',e);$('note').textContent='Coastlines did not load'});
   try{
     const get=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw Error(u+' '+r.status);return r.json()};
     info=await get('data/latest.json',{cache:'no-store'});

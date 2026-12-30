@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -29,6 +30,10 @@ SPOT_STEP = 3  # hours between spot readings
 MAP_STEP = 6  # hours between map frames
 W, H = 720, 320  # map grid: half degree, 80N to 80S
 LAYERS = ("long", "s1", "s2", "s3", "wind")
+# Close-up map: NOAA's full quarter-degree grid, cut into tiles so a phone only fetches the coast it is looking at
+CLOSE_W, CLOSE_H = 1440, 640  # points at -180, -179.75 ... and 80, 79.75 ...
+TILE_W, TILE_H = 120, 160  # 30 by 40 degrees
+TILE_FRAMES = 8  # map frames in each file, plus the first of the next file
 MIN_LONG = 0.5  # metres: the "longest" map passes over smaller waves, unless that is all there is
 
 
@@ -120,30 +125,36 @@ def fetch_hour(run, hour):
 # ---------- map frames ----------
 COL = np.round(((np.arange(W) + 0.5) / 2 - 180) % 360 * 4).astype(int) % 1440
 ROW = np.round((90 - (80 - (np.arange(H) + 0.5) / 2)) * 4).astype(int)
-SHIFTS = [(i, j) for i in range(-5, 6) for j in range(-5, 6) if i * i + j * j <= 27]
+CLOSE_COL = (np.arange(CLOSE_W) + 720) % 1440
+CLOSE_ROW = np.arange(CLOSE_H) + 40
 
 
-def tidy(height, period, coming_from, windy=None):
+def disc(r2):
+    n = int(r2**0.5)
+    return [(i, j) for i in range(-n, n + 1) for j in range(-n, n + 1) if i * i + j * j <= r2]
+
+
+def tidy(height, period, coming_from, windy=None, reach=2.3, blur=11, spread=27):
     """Merge small scraps into the swell around them, without averaging different swells.
     Returns three byte planes: period x10 (0 = none), height x20, direction /360*256. The direction moves in
-    steps of 4, which leaves its last bit free to mark wind waves (windy) in the "longest" layer."""
+    steps of 4, which leaves its last bit free to mark wind waves (windy) in the "longest" layer. Distances are in cells."""
     pad = 10
     wide = [np.concatenate([a[:, -pad:], a, a[:, :pad]], 1) for a in (height, period, coming_from)]
     h, t, d = wide
     ok = np.isfinite(t)
     if not ok.any():
-        return np.zeros((3, H, W), np.uint8)
+        return np.zeros((3, *height.shape), np.uint8)
     dist, (iy, ix) = distance_transform_edt(~ok, return_indices=True)
     h, t, d = h[iy, ix], t[iy, ix], np.radians(d[iy, ix])
-    ok = dist <= 2.3  # reach the coast, and close pinholes; real storm gaps stay open
-    med = cv2.medianBlur(np.clip(t * 10, 1, 255).astype(np.uint8), 11).astype(np.float32) / 10
+    ok = dist <= reach  # reach the coast, and close pinholes; real storm gaps stay open
+    med = cv2.medianBlur(np.clip(t * 10, 1, 255).astype(np.uint8), blur).astype(np.float32) / 10
     x, y = np.cos(d), np.sin(d)
     weight = np.zeros_like(t)
     total = np.zeros((4, *t.shape), np.float32)
     stack = np.stack([t, h, x, y]).astype(np.float32)
-    for i, j in SHIFTS:
+    for i, j in disc(spread):
         s = np.roll(stack, (i, j), (1, 2))
-        w = np.roll(ok, (i, j), (0, 1)) * (np.abs(s[0] - med) < 1.6) * np.float32(np.exp(-(i * i + j * j) / 14))
+        w = np.roll(ok, (i, j), (0, 1)) * (np.abs(s[0] - med) < 1.6) * np.float32(np.exp(-(i * i + j * j) / (spread / 1.93)))
         weight += w
         total += s * w
     ok &= weight > 0
@@ -166,6 +177,21 @@ def pack(planes):
     d = planes.copy()
     d[:, :, 1:] = planes[:, :, 1:] - planes[:, :, :-1]
     return gzip.compress(d.tobytes(), 9, mtime=0)
+
+
+def write_tiles(job):
+    """One layer of the close-up map: tile files named tile_part.bin, each frames x 3 x rows x columns."""
+    layer, folder, scratch = job
+    frames = np.stack([np.load(f"{scratch}/{layer}_{k}.npy") for k in range(LAST_HOUR // MAP_STEP + 1)])
+    for part in range((len(frames) - 1) // TILE_FRAMES):
+        some = frames[part * TILE_FRAMES:(part + 1) * TILE_FRAMES + 1]
+        for n in range(CLOSE_H // TILE_H * (CLOSE_W // TILE_W)):
+            r, c = n // (CLOSE_W // TILE_W) * TILE_H, n % (CLOSE_W // TILE_W) * TILE_W
+            block = some[:, :, r:r + TILE_H, c:c + TILE_W]
+            d = block.copy()
+            d[..., 1:] = block[..., 1:] - block[..., :-1]
+            with open(f"{folder}/close/{layer}/{n}_{part}.bin", "wb") as f:
+                f.write(gzip.compress(d.tobytes(), 6, mtime=0))
 
 
 def longest(waves):
@@ -211,7 +237,7 @@ def choose_cells(readings, cells):
 
 # ---------- one forecast hour ----------
 def work(job):
-    run, hour, folder, cells, turn = job
+    run, hour, folder, scratch, cells, turn = job
     waves, sea = fetch_hour(run, hour)
     for part, flip in zip((waves[:3], waves[3:]), turn):
         if flip:
@@ -221,6 +247,11 @@ def work(job):
         for name, layer in zip(LAYERS, (longest(small), *small)):
             with open(f"{folder}/{name}/{hour // MAP_STEP}.bin", "wb") as f:
                 f.write(pack(tidy(*layer)))
+        full = waves[:, :, CLOSE_ROW][:, :, :, CLOSE_COL]
+        for name, layer in zip(LAYERS[:4], (longest(full), *full[:3])):
+            windy = layer[3] if len(layer) > 3 else None
+            planes = tidy(*layer[:3], windy, reach=4, blur=5, spread=6)
+            np.save(f"{scratch}/{name}_{hour // MAP_STEP}.npy", planes)
     return hour, [(waves[:, :, r, c], sea[:, r, c]) for r, c, _ in cells]
 
 
@@ -252,15 +283,23 @@ def main(out="dist"):
     folder = f"{out}/data/{name}"
     for layer in LAYERS:
         os.makedirs(f"{folder}/{layer}")
+    for layer in LAYERS[:4]:
+        os.makedirs(f"{folder}/close/{layer}")
+    scratch = tempfile.mkdtemp()
 
     turn = directions_point_away(fetch_hour(run, 0))
     hours = range(0, LAST_HOUR + 1, SPOT_STEP)
     readings = [None] * len(hours)
     with ProcessPoolExecutor(os.cpu_count()) as pool:
-        for hour, r in pool.map(work, [(run, h, folder, cells, turn) for h in hours]):
+        for hour, r in pool.map(work, [(run, h, folder, scratch, cells, turn) for h in hours]):
             readings[hour // SPOT_STEP] = r
             if hour % 48 == 0:
                 print(f"  hour {hour} done, {time.time() - began:.0f}s", flush=True)
+
+    with ProcessPoolExecutor(2) as pool:  # two at a time, to go easy on memory
+        list(pool.map(write_tiles, [(layer, folder, scratch) for layer in LAYERS[:4]]))
+    shutil.rmtree(scratch, ignore_errors=True)
+    print(f"  close-up map done, {time.time() - began:.0f}s", flush=True)
 
     # Spot readings, one row each for swell 1, 2, 3 and wind waves: [period x10, height x10, direction] per step.
     # The fifth row is the whole sea: [total height x10, wind in knots, where the wind comes from] per step.
@@ -284,7 +323,8 @@ def main(out="dist"):
     stamp = "%Y-%m-%dT%H:%M:%SZ"
     with open(f"{out}/data/latest.json", "w") as f:
         json.dump({"run": run.strftime(stamp), "built": datetime.now(timezone.utc).strftime(stamp),
-                   "folder": name, "hours": LAST_HOUR, "mapStep": MAP_STEP, "spotStep": SPOT_STEP}, f)
+                   "folder": name, "hours": LAST_HOUR, "mapStep": MAP_STEP, "spotStep": SPOT_STEP,
+                   "close": True}, f)
     size = sum(os.path.getsize(os.path.join(d, x)) for d, _, fs in os.walk(out) for x in fs)
     print(f"Finished in {time.time() - began:.0f}s, site is {size / 1e6:.1f} MB")
 
