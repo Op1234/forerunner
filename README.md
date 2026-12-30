@@ -48,6 +48,4 @@ If step 6 shows a red cross, click the failed step, copy the last 20 or so lines
 | `setup/update.yml` | The schedule, to paste in at step 5 |
 
 Forecast: NOAA GFS-Wave, public data. This project is not affiliated with or endorsed by NOAA.
-Coastlines: Apache ECharts map data (Apache License 2.0).
-
 Coastlines: Natural Earth (public domain), loaded from the world-atlas package. Close-up map tiles use NOAA's full quarter-degree grid.

@@ -81,11 +81,17 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
 #name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #find::after{content:"";flex:none;width:8px;height:8px;margin:0 4px 4px 10px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
 #which{margin:-8px -10px -8px 0;padding:0 10px;font-size:15px;color:var(--soft);white-space:nowrap}
-.stats{display:grid;grid-template-columns:1.1fr 1fr;gap:12px;margin:0;padding:2px 0 12px}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:0;padding:2px 0 10px}
 .stat{line-height:1.2;white-space:nowrap}
 .stat .big{display:flex;align-items:baseline;gap:7px;font-size:27px;font-weight:700;letter-spacing:-.02em}
 .stat .big em{font-style:normal;font-size:21px;font-weight:600}
-.stat .chopline{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:15px}.stat .chopline.swell::before{background:var(--soft)!important}.stat .chopline::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--mark)}
+.sec{display:inline-block;padding:0 .36em;border-radius:.36em;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.stat .sec{font-size:22px;line-height:30px}
+#mix{padding:0 0 12px;pointer-events:none}
+#bal{display:flex;gap:3px;height:11px}#bal i{border-radius:4px;min-width:4px;transition:width .35s linear,background .35s}#bal i+i{flex:1;background:var(--mark)}
+#bal.flat i{background:var(--line)}
+#mix p{display:flex;justify-content:space-between;gap:12px;margin:6px 0 0;font-size:15px;line-height:20px;white-space:nowrap}#mix p span{color:var(--soft)}#mix b{font-weight:600}
+#mix .arrow{width:12px;height:12px;margin-right:5px}
 .stat small{display:block;font-size:15px;color:var(--soft)}
 .arrow{flex:none;align-self:center;width:20px;height:20px;fill:currentColor}
 .play{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:start}
@@ -99,8 +105,8 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
 #clock{position:absolute;left:0;bottom:0;padding:2px 11px;border-radius:14px;background:var(--ink);color:#fff;font-size:15px;line-height:22px;font-weight:600;white-space:nowrap;pointer-events:none}
 #head2,#line{overflow:hidden;overflow:clip;transition:height .28s cubic-bezier(.2,.8,.3,1),opacity .2s}
 #line{display:block;width:100%;height:0;min-height:0;padding:0;border-radius:6px;text-align:left;font-size:16px;line-height:28px;white-space:nowrap;text-overflow:ellipsis;letter-spacing:-.01em;opacity:0;visibility:hidden}
-#line b{font-weight:700}#line b+b{font-size:18px}
-.mini #line{visibility:visible}
+#line{gap:5px;align-items:center}#line b{font-weight:700;overflow:hidden;text-overflow:ellipsis;margin-right:4px}#line>*{flex:none}#line b{flex:0 1 auto;min-width:56px}#line .sec{line-height:22px}
+.mini #line{visibility:visible;display:flex}
 #deck.drag :is(#head2,#line,#more){transition:none}
 #more{height:0;overflow:hidden auto;overscroll-behavior:contain;transition:height .28s cubic-bezier(.2,.8,.3,1);visibility:hidden}
 #more.show{visibility:visible}
@@ -156,7 +162,8 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
       <button id="grip" aria-expanded="false" aria-controls="more" aria-label="Show all details and options"></button>
       <button id="line"></button>
       <div id="head2"><div class="top"><h2><button id="find" aria-haspopup="dialog"><span id="name"></span></button></h2><button id="which"></button></div>
-      <div class="stats"><div class="stat" id="now"></div><div class="stat" id="sea"></div></div></div>
+      <div class="stats"><div class="stat" id="now"></div><div class="stat" id="sea"></div></div>
+      <div id="mix"><div id="bal"><i></i><i></i></div><p><b id="most"></b><span id="blow"></span></p></div></div>
     </div>
     <div class="play">
       <button id="play" aria-label="Play forecast"></button>
@@ -182,7 +189,8 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
       <div class="seg" id="speeds" role="group" aria-label="Animation speed"><button data-k="1">Normal speed</button><button data-k="2">Fast</button></div></div></div>
     <div class="row"><button data-r="about">About<span id="s-about"></span></button><div class="in" id="r-about" hidden>
       <p>Swell, wind waves and wind come from NOAA's GFS wave forecast, read at the nearest sea point to each spot. Open-ocean swell: you know your break. Forecasts more than a week ahead are an early outlook.</p>
-      <p>Zoomed in, colour fades where land blocks the swell. The white fan shows which way your spot is open to the sea. Both are straight-line guides: real swell also bends around headlands.</p>
+      <p>Zoomed in, the white fan shows which way your spot is open to the sea. It is a straight-line guide: real swell also bends around headlands.</p>
+      <p><b>Version 4</b>, 30 December 2026.</p>
       <p>Coastlines: Natural Earth. Not affiliated with NOAA. Not for safety decisions.</p>
       <button id="why" aria-haspopup="dialog">Swell or wind waves?</button></div></div>
   </div></div>
@@ -275,8 +283,12 @@ function shapes(topo){
   const [sx,sy]=topo.transform.scale,[ox,oy]=topo.transform.translate;
   const arcs=topo.arcs.map(a=>{const o=new Float32Array(a.length*2);let x=0,y=0;a.forEach((p,i)=>{x+=p[0];y+=p[1];o[i*2]=x*sx+ox;o[i*2+1]=y*sy+oy});return o});
   const ring=list=>{const out=[];for(const n of list){const a=arcs[n<0?~n:n],m=a.length/2;for(let i=out.length?1:0;i<m;i++){const k=n<0?m-1-i:i;out.push(a[k*2],a[k*2+1])}}
+    /* A coast that crosses the date line jumps from 180 to -180. Carry it on past the edge, so it is not drawn back across the world */
+    let turn=0,was=out[0];for(let i=0;i<out.length;i+=2){const x=out[i];if(x-was>180)turn-=360;else if(was-x>180)turn+=360;was=x;out[i]=x+turn}
+    /* Antarctica goes all the way round: close it at the pole */
+    if(Math.abs(turn)===360){const y=out[1]<0?-90:90;out.push(out[out.length-2],y,out[0],y)}
     const p=Float32Array.from(out);let l=1e9,b=1e9,r=-1e9,t=-1e9;for(let i=0;i<p.length;i+=2){l=Math.min(l,p[i]);r=Math.max(r,p[i]);b=Math.min(b,p[i+1]);t=Math.max(t,p[i+1])}p.box=[l,b,r,t];return p};
-  const out=[];for(const g of topo.objects.land.geometries??[topo.objects.land])for(const p of g.type==='Polygon'?[g.arcs]:g.arcs)out.push(p.map(ring));
+  const out=[];for(const g of topo.objects.land.geometries??[topo.objects.land])for(const p of g.type==='Polygon'?[g.arcs]:g.arcs){const s=p.map(ring),o=s[0].box;for(const h of s.slice(1)){const d=360*Math.round(((o[0]+o[2])-(h.box[0]+h.box[2]))/720);const fit=[d,d-360,d+360].find(d=>h.box[0]+d>=o[0]-.01&&h.box[2]+d<=o[2]+.01)??0;if(fit)for(let i=0;i<h.length;i+=2)h[i]+=fit}out.push(s)}
   return out;
 }
 async function coast(scale){
@@ -294,7 +306,7 @@ function paint(w,h,list,box,c=document.createElement('canvas')){
     x.beginPath();
     for(const p of shape){const n=p.length,L=box.l-off,R=r-off,side=i=>(p[i]<L?1:p[i]>R?2:0)|(p[i+1]>box.t?4:p[i+1]<b?8:0);
       /* Skip runs of points that all lie beyond the same edge: they cannot change what is inside */
-      let was=side(n-2),now=side(0);
+      let was=0,now=side(0); /* always keeps the first point */
       for(let i=0;i<n;i+=2){const next=side(i+2<n?i+2:0);if(!(was&now&next)){x.lineTo((p[i]-L)*kx,(box.t-p[i+1])*ky);was=now}now=next}
       x.closePath()}
     x.fill('evenodd');x.stroke();
@@ -415,14 +427,14 @@ precision highp float;precision highp int;
 out vec4 o;
 `;
 /* pass 1: the swell field right now, on a flat map */
-const FIELD=HEAD+`uniform highp sampler2D now,next,land;uniform float t,shade;
+const FIELD=HEAD+`uniform highp sampler2D now,next;uniform float t,fine;
 uniform vec4 box,grid;uniform vec2 px;uniform ivec2 dim; /* box: left, top, width, height drawn. grid: left, top, cells per degree, half-cell offset */
 vec4 cell(int k,ivec2 c){if(dim.x==${GW})c.x=(c.x+${GW})%${GW};if(c.x<0||c.x>=dim.x||c.y<0||c.y>=dim.y)return vec4(0);
  vec3 v=(k==0?texelFetch(now,c,0):texelFetch(next,c,0)).rgb*255.;if(v.r<.5)return vec4(0);
  float d=floor(v.b/4.+.01)/64.*2.*PI;return vec4(v.r/10.,v.g/20.,-sin(d),-cos(d));}
 /* period, height, heading; weight comes back separately */
 vec4 look1(int k,vec2 ll,out float w){vec2 g=vec2(mod(ll.x-grid.x+720.,360.),grid.y-ll.y)*grid.z-grid.w,b=floor(g),f=g-b;vec4 s=vec4(0);w=0.;
- if(shade>0.){ /* close up: the swell that fills most of this corner, so the line between two swells is smooth */
+ if(fine>0.){ /* close up: the swell that fills most of this corner, so the line between two swells is smooth */
   vec4 c[4];float v[4],best=0.,all=0.;int n=0;
   for(int i=0;i<4;i++){int x=i&1,y=i>>1;c[i]=cell(k,ivec2(b)+ivec2(x,y));v[i]=(x==1?f.x:1.-f.x)*(y==1?f.y:1.-f.y);if(c[i].x>0.)all+=v[i];}
   for(int i=0;i<4;i++){if(c[i].x<=0.)continue;float m=0.;for(int j=0;j<4;j++)if(c[j].x>0.&&abs(c[j].x-c[i].x)<2.)m+=v[j];if(m>best+.001){best=m;n=i;}}
@@ -434,23 +446,19 @@ vec4 look1(int k,vec2 ll,out float w){vec2 g=vec2(mod(ll.x-grid.x+720.,360.),gri
 vec4 carried(int k,vec2 p,float h,out float w){vec4 a=look1(k,p,w);if(w<.02)return a;
  float d=h*${CG}*a.x/111.2,w2;vec4 b=look1(k,p-vec2(a.z/max(.2,cos(p.y/180.*PI)),a.w)*d,w2);if(w2<.02)return a;
  return abs(a.x-b.x)<2.?mix(a,b,w2):w2>.5?b:a;} /* keep this point's own coverage, so edges stay clean */
-/* How much of the swell reaches here in a straight line: nine parts, spread 30 degrees either side, stopped by land within 120 km */
-float reach(vec2 p,vec2 to){float open=0.;for(int i=-2;i<=2;i++){float a=float(i)*.262,s=sin(a),c=cos(a),hit=0.,d=5.;vec2 u=-vec2(to.x*c-to.y*s,to.x*s+to.y*c)/111.2;u.x/=max(.2,cos(p.y/180.*PI));
-  for(int k=0;k<13;k++){d*=1.28;vec2 q=p+u*d;hit=max(hit,smoothstep(.35,.75,textureLod(land,vec2(q.x/360.+.5,.5-q.y/180.),clamp(log2(d*.028),0.,3.)).r)*(1.-smoothstep(55.,125.,d)));}
-  open+=(1.-hit)*float(3-abs(i));}return open/9.;}
 void main(){
  vec2 p=vec2(box.x+gl_FragCoord.x/px.x*box.z,box.y-gl_FragCoord.y/px.y*box.w);
  float f=t,wa,wb;
  vec4 A=carried(0,p,f*${GAP}.,wa),B=carried(1,p,(f-1.)*${GAP}.,wb);
  float u=smoothstep(.25,.75,f),a=(1.-u)*wa,b=u*wb,w=a+b;if(a>0.&&b>0.&&abs(A.x-B.x)>2.){if(a>b)b=0.;else a=0.;}float ab=a+b;vec4 v=w>.02&&ab>0.?(A*a+B*b)/ab:vec4(0);
- o=vec4(v.x/25.,min(1.,v.y/12.),min(1.,w),shade>0.&&v.x>0.?reach(p,normalize(v.zw+1e-5)):1.);
+ o=vec4(v.x/25.,min(1.,v.y/12.),min(1.,w),1);
 }`;
 /* pass 2: the globe */
 const GLOBE=HEAD+`uniform sampler2D field,land,ramp,gust0,gust1,field2,land2;uniform vec4 box;uniform float local,fineness;uniform vec2 mid,view;uniform float R,low,tall,blow,when;uniform vec3 mark,deep;uniform vec3 base,sky0,sky1,air;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-vec3 paint(vec4 f){float T=f.r*25.,H=f.g*12.*mix(.3,1.,f.a);
+vec3 paint(vec4 f){float T=f.r*25.,H=f.g*12.;
  vec3 k=mix(base,texture(ramp,vec2((T-4.)/18.,.5)).rgb,.3+.7*smoothstep(.3,2.2,H))*(.84+.3*smoothstep(1.,7.,H));
- return mix(base*.9,k,smoothstep(.35,.8,f.b)*smoothstep(low-.5,low+.1,T)*smoothstep(tall-.2,tall+.05,H+.01)*mix(.12,1.,smoothstep(.05,.8,f.a)));}
+ return mix(base*.9,k,smoothstep(.35,.8,f.b)*smoothstep(low-.5,low+.1,T)*smoothstep(tall-.2,tall+.05,H+.01));}
 void main(){
  vec2 q=(gl_FragCoord.xy-mid)/R;float r=length(q);
  vec3 sky=mix(sky0,sky1,exp(-max(0.,r-1.)*2.2));
@@ -535,13 +543,13 @@ function setup(){
   fbo2=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo2);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,field2Tex,0);
   near2.box=near2.px=null;near2.key='';near2.tint=0;
   fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,ft,0);
-  gl.useProgram(U.f.p);gl.uniform1i(U.f.land,2);
+  gl.useProgram(U.f.p);
   gl.useProgram(U.g.p);gl.uniform1i(U.g.field,1);gl.uniform1i(U.g.land,2);gl.uniform1i(U.g.ramp,3);gl.uniform1i(U.g.gust0,5);gl.uniform1i(U.g.gust1,6);gl.uniform1i(U.g.field2,10);gl.uniform1i(U.g.land2,9);
   drawn=-1;ready=true;tint();
 }
-function drawField(x,box,px,src,shade){
+function drawField(x,box,px,src,fine){
   gl.useProgram(U.f.p);gl.viewport(0,0,...px);gl.uniform1i(U.f.now,src.unit[0]);gl.uniform1i(U.f.next,src.unit[1]);gl.uniform4f(U.f.grid,...src.grid);gl.uniform2i(U.f.dim,...src.dim);
-  gl.uniform4f(U.f.box,box.l,box.t,box.w,box.h);gl.uniform2f(U.f.px,...px);gl.uniform1f(U.f.shade,shade);gl.uniform1f(U.f.t,x);gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.uniform4f(U.f.box,box.l,box.t,box.w,box.h);gl.uniform2f(U.f.px,...px);gl.uniform1f(U.f.fine,fine);gl.uniform1f(U.f.t,x);gl.drawArrays(gl.TRIANGLES,0,3);
 }
 const COARSE={unit:[0,4],grid:[-180,80,2,.5],dim:[GW,GH]};
 /* The new coastline has arrived: paint it on the globe */
@@ -574,12 +582,6 @@ function closeUp(ms,k){
   const key=where+Math.round(st.t*12)+!!near2.src+LAND.length;if(near2.key===key)return;near2.key=key;
   gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,null);gl.bindFramebuffer(gl.FRAMEBUFFER,fbo2);
   drawField(st.t/GAP-k,b,[LOCAL,LOCAL],near2.src||COARSE,1);gl.bindTexture(gl.TEXTURE_2D,field2Tex);
-}
-/* Land between here and where the swell comes from, within about 45 km */
-function hidden(lat,lon,v){
-  if(near2.tint<.5)return false;let n=0;const cs=Math.max(.2,Math.cos(lat*RAD));
-  for(const a of [-.35,0,.35]){const x=-(v.x*Math.cos(a)-v.y*Math.sin(a)),y=-(v.x*Math.sin(a)+v.y*Math.cos(a)),m=Math.hypot(x,y)||1;if([8,15,28,45].some(d=>dry(lat+y/m*d/111.2,lon+x/m*d/111.2/cs)))n++}
-  return n>1;
 }
 /* ---- Which way a spot is open: look out from it in 72 directions for land within 100 km ---- */
 const fanEl=$('fan');let fanFor=null;
@@ -697,19 +699,18 @@ function wavesAt(s,h){
 }
 function seaAt(s,h){const t=table[SPOTS.indexOf(s)],i=slot(h);return t?{H:t[4][i]/10,wind:t[4][i+1],from:t[4][i+2]}:null}
 const power=x=>x?x.H*x.H*x.T:0;
-/* What to lead with: the strongest swell, unless wind waves dwarf it, or the one swell you chose */
+/* What to lead with: always the strongest swell, whichever swell the map shows. Out at sea there is only the map to read */
 function spotAt(s,h){
-  if(s===pin){const v=sample(s.lat,s.lon,h);return v&&{...v,name:layer!=='long'?NAMES[layer[1]-1]:windy(s.lat,s.lon,h)?'Wind waves':'Swell'}}
-  const all=wavesAt(s,h);if(layer!=='long')return all.find(x=>'s'+x.n===layer)||null;
-  const swell=all.find(x=>x.n<4),wind=all.find(x=>x.n===4);return power(swell)>=power(wind)*.25?swell||null:wind;
+  if(s===pin){const v=sample(s.lat,s.lon,h);return v&&{...v,wind:windy(s.lat,s.lon,h)}}
+  return wavesAt(s,h).find(x=>x.n<4)||null;
 }
 /* The longest-period waves over half a metre: often the first sign of a new swell */
-function longAt(s,h){return s===pin||layer!=='long'?spotAt(s,h):wavesAt(s,h).filter(x=>x.H>=.5&&x.n<4).sort((a,b)=>b.T-a.T)[0]||null}
+function longAt(s,h){return s===pin?spotAt(s,h):wavesAt(s,h).filter(x=>x.H>=.5&&x.n<4).sort((a,b)=>b.T-a.T)[0]||null}
 function pick(s){
   for(const x of [...SPOTS,pin])x.el.setAttribute('aria-pressed',x===s);
   pin.el.hidden=s!==pin;st.spot=s;if(s!==pin)try{localStorage.setItem('spot',s.name)}catch{}
   $('name').textContent=s.name;
-  series=[];for(let h=0;h<=FULL;h+=STEP)series.push({h,T:0,H:0,...spotAt(s,h),long:longAt(s,h)});
+  series=[];for(let h=0;h<=FULL;h+=STEP)series.push({h,T:0,H:0,...spotAt(s,h),long:longAt(s,h),chop:s===pin?null:wavesAt(s,h).find(x=>x.n===4)});
   chart();show(st.t);readout();details();fan();
 }
 /* Long swells ahead: the peaks of 13s or more, at least 18 hours apart */
@@ -727,8 +728,8 @@ function chart(){
   /* Solid bar: the waves in the reading above. Faint top: a longer swell in the water at the same time */
   const tall=T=>Math.max(5,(T-4)/18*h),bar=(i,y,H,x,o)=>`<rect x="${(i*bw).toFixed(1)}" y="${(BAR-y).toFixed(1)}" width="${Math.max(1,bw-.8).toFixed(1)}" height="${H.toFixed(1)}" opacity="${((st.low>4&&x.T<st.low||x.H<st.tall?.35:1)*(x.h-nowH>WEEK?.6:1)*o).toFixed(2)}" fill="${x.T?`rgb(${colour(x.T)})`:'#ffffff40'}"/>`;
   el.innerHTML=`<svg width="${w}" height="${BAR}"><g id="bars">`+series.map((x,i)=>{const H=x.T?tall(x.T):3,l=x.long;
-    return bar(i,H,H,x,1)+(l&&l.T>x.T+.5?bar(i,tall(l.T),tall(l.T)-H-1,{...l,h:x.h},.5):'')}).join('')
-   +(nowH+WEEK<FULL-30?`<text x="${(all*(nowH+WEEK)/FULL+8).toFixed(1)}" y="15" fill="#fff" stroke="var(--strip)" stroke-width="4" paint-order="stroke" font-size="13" font-weight="600">Early outlook</text>`:'')
+    return (x.T||!x.chop?bar(i,H,H,x,1):`<rect x="${(i*bw).toFixed(1)}" y="${(BAR-tall(x.chop.T)).toFixed(1)}" width="${Math.max(1,bw-.8).toFixed(1)}" height="${tall(x.chop.T).toFixed(1)}" opacity=".75" fill="var(--mark)"/>`)+(l&&l.T>x.T+.5?bar(i,tall(l.T),tall(l.T)-H-1,{...l,h:x.h},.5):'')}).join('')
+   +(nowH+WEEK<FULL-30?`<text x="${(all*(nowH+WEEK)/FULL+8).toFixed(1)}" y="15" fill="#fff" stroke="var(--strip)" stroke-width="4" paint-order="stroke" font-size="13" font-weight="600" id="early" data-x="${(all*(nowH+WEEK)/FULL+8).toFixed(1)}" style="transition:opacity .25s">Early outlook</text>`:'')
    +`</g><rect id="where" y="${BAR-3}" height="3" rx="1.5" width="${(w*SPAN/FULL).toFixed(1)}" fill="#fff" opacity=".75"/></svg>`
    +`<g id="head"><path d="M0 -3V${BAR+3}" stroke="var(--panel)" stroke-width="6"/><path d="M0 -3V${BAR+3}" stroke="var(--ink)" stroke-width="3"/></g>`;
   const z=st.spot?.zone||phone,f=shorter(z)[2];let d='',from=0,was=f.format(date(0));
@@ -738,31 +739,37 @@ function chart(){
 function head(){const w=$('chart').clientWidth,p=$('clock'),off=-win/SPAN*w,x=Math.min(w,Math.max(0,(st.t-win)/SPAN*w));
   $('bars')?.setAttribute('transform',`translate(${off.toFixed(1)})`);$('where')?.setAttribute('x',(win/FULL*w).toFixed(1));$('names').style.transform=`translateX(${off.toFixed(1)}px)`;
   $('head')?.setAttribute('transform',`translate(${x.toFixed(1)})`);
+  const e=$('early');if(e){const d=x-off-e.dataset.x;e.style.opacity=d>-10&&d<100||+e.dataset.x+off<0?0:1}
   const pw=p.offsetWidth,l=Math.min(w-pw,Math.max(0,x-pw/2));p.style.transform=`translateX(${l.toFixed(1)}px)`;
   for(const d of $('names').children){const c=(d.dataset.h-win)/SPAN*w;d.style.visibility=c>l-18&&c<l+pw+18?'hidden':'visible'}}
 /* Is the wind blowing onto the beach or off it? Uses the way the spot faces, from spots.json */
 function shore(s,from){if(s.face==null)return'';const off=Math.abs(wrap(from-s.face));return off<50?'onshore':off>130?'offshore':'cross-shore'}
 /* Arrows point the way it is travelling, like the streaks on the map */
 const arrow=from=>`<svg class="arrow" viewBox="0 0 20 20" aria-hidden="true" style="transform:rotate(${Math.round(from+180)}deg)"><path d="M10 1l6.5 17L10 14.2 3.5 18z"/></svg>`;
-const metres=x=>`${x.T.toFixed(0)}s ${x.H.toFixed(1)}m`;
+/* Period in a box the colour it has on the map, with dark or light text to suit */
+const sec=(T,rgb)=>`<span class="sec" style="background:rgb(${rgb.map(Math.round)});color:${rgb[0]*.299+rgb[1]*.587+rgb[2]*.114>140?'#0d343a':'#fff'}">${T.toFixed(0)}s</span>`;
+const windRGB=()=>WAVE[look].patch.map(v=>v*255);
+/* Swell against wind waves, by wave power: height squared times period. 1 is all swell, 0 is all wind waves */
+function balance(all){let a=0,b=0;for(const x of all)x.n<4?a+=power(x):b+=power(x);return a+b<.6?null:a/(a+b)}
 function readout(){
-  const spot=st.spot!==pin,x=spotAt(st.spot,st.t),sea=spot?seaAt(st.spot,st.t):null,all=spot?wavesAt(st.spot,st.t):[],wind=all.find(y=>y.n===4),led=x?.name==='Wind waves',other=all.find(y=>y.n<4);
-  $('now').innerHTML=(x?`<div class="big">${arrow(x.from)}<span>${x.T.toFixed(0)}s <em>${x.H.toFixed(1)}m</em></span></div><small>${led?'wind waves ':''}from ${way(x.from)}</small>`
-    :`<div class="big"><em>${layer==='long'?'Flat':`No ${MAPS[layer].toLowerCase()}`}</em></div><small>at this time</small>`)
-   +(!spot?'':led?`<div class="chopline swell">${other?'Swell '+metres(other):'No separate swell'}</div>`:`<div class="chopline">${wind?'Wind waves '+metres(wind):'No wind waves'}</div>`);
-  const blowing=sea&&sea.wind>2,s=blowing?shore(st.spot,sea.from):'';
-  $('sea').innerHTML=!spot?'<div class="big"><em>–</em></div><small>Wind shows at surf spots</small>':!sea?'':blowing?`<div class="big">${arrow(sea.from)}<span>${sea.wind}<em>kt</em></span></div><small>${s?s[0].toUpperCase()+s.slice(1)+' from ':'wind from '}${way(sea.from)}</small>`:'<div class="big"><em>Hardly any</em></div><small>wind</small>';
+  const spot=st.spot!==pin,all=spot?wavesAt(st.spot,st.t):[],at=spotAt(st.spot,st.t),x=at?.wind?null:at,wind=at?.wind?at:all.find(y=>y.n===4),sea=spot?seaAt(st.spot,st.t):null,share=spot?balance(all):at?+!at.wind:null;
+  $('now').innerHTML=x?`<small>Swell from ${way(x.from)}</small><div class="big">${arrow(x.from)}<span>${x.H.toFixed(1)}m</span>${sec(x.T,colour(x.T))}</div>`:'<small>Swell</small><div class="big"><em>None</em></div>';
+  $('sea').innerHTML=wind?`<small>Wind waves from ${way(wind.from)}</small><div class="big">${arrow(wind.from)}<span>${wind.H.toFixed(1)}m</span>${sec(wind.T,windRGB())}</div>`:`<small>Wind waves</small><div class="big"><em>${spot?'None':'–'}</em></div>`;
+  const two=$('bal').children;$('bal').className=share===null?'flat':'';two[0].hidden=share===0;two[0].style.width=(share??.5)*100+'%';two[0].style.background=x&&share!==null?`rgb(${colour(x.T)})`:'';
+  $('most').textContent=!spot?MAPS[layer]+(layer==='long'?' waves here':' here'):share===null?'Nearly flat':share>=.65?'Mostly swell':share<=.35?'Mostly wind waves':'Mixed';
+  const blowing=sea&&sea.wind>2,on=blowing?shore(st.spot,sea.from):'';
+  $('blow').innerHTML=!spot?'Wind shows at surf spots':blowing?`${arrow(sea.from)}Wind ${sea.wind}kt ${on||'from '+way(sea.from)}`:sea?'Hardly any wind':'';
   $('clock').textContent=brief(st.t)+(away()?' there':'');$('chart').setAttribute('aria-valuenow',Math.round(st.t));$('chart').setAttribute('aria-valuetext',say(st.t));head();
-  $('line').innerHTML=`<b>${st.spot.name}</b>&ensp;${x?`<b>${x.T.toFixed(0)}s</b> ${x.H.toFixed(1)}m ${way(x.from)}`:'No swell'}${blowing?`&ensp;${sea.wind}kt${s?' '+s:''}`:''}`;
+  $('line').innerHTML=`<b>${st.spot.name}</b>${x?`<span>${x.H.toFixed(1)}m</span>${sec(x.T,colour(x.T))}`:''}${x&&wind?'<span>+</span>':''}${wind?`<span>${wind.H.toFixed(1)}m</span>${sec(wind.T,windRGB())}<span>${st.spot.name.length>13?'wind':'wind waves'}</span>`:''}${x||wind?'':'<span>Flat</span>'}`;
   if(up)numbers();
 }
 /* The part of the opened-out panel that changes with time */
 function numbers(){
   if(!st.spot)return;const spot=st.spot!==pin,all=spot?wavesAt(st.spot,st.t):[],sea=spot?seaAt(st.spot,st.t):null,wind=all.find(x=>x.n===4);
   $('s-waves').textContent=sea?`${sea.H.toFixed(1)}m in total`:MAPS[layer]+' on the map';
-  $('s-chop').textContent=wind?`${wind.T.toFixed(0)}s, ${wind.H.toFixed(1)}m from ${way(wind.from)}`:spot?'None now':'';
+  $('s-chop').textContent=wind?`${wind.H.toFixed(1)}m, ${wind.T.toFixed(0)}s from ${way(wind.from)}`:spot?'None now':'';
   for(const b of $('layers').children){const k=b.dataset.k,v=!spot?(k===layer?spotAt(pin,st.t):null):k==='long'?longAt2(st.spot,st.t):all.find(x=>'s'+x.n===k);
-    b.innerHTML=`<b>${MAPS[k]}</b><small>${v?`${v.T.toFixed(0)}s, ${v.H.toFixed(1)}m`:spot?'None now':''}</small>${v?arrow(v.from):'<i></i>'}<small>${v?way(v.from):''}</small>`}
+    b.innerHTML=`<b>${MAPS[k]}</b><small>${v?`${v.H.toFixed(1)}m, ${v.T.toFixed(0)}s`:spot?'None now':''}</small>${v?arrow(v.from):'<i></i>'}<small>${v?way(v.from):''}</small>`}
 }
 const longAt2=(s,h)=>{const a=wavesAt(s,h),big=a.filter(x=>x.H>=.5);return (big.length?big:a).sort((p,q)=>q.T-p.T)[0]};
 $('layers').innerHTML=Object.keys(MAPS).map(k=>`<button class="pick" role="radio" data-k="${k}"></button>`).join('');
@@ -919,7 +926,7 @@ function render(clock){
 /* Streaks are spread evenly: the screen is split into tiles and each tile keeps one alive */
 const MAXC=700,MAXF=1500,crests=new Float32Array((MAXC+MAXF)*8),riders=Array.from({length:MAXC},()=>({age:9,life:0}));let lastRide=0;
 /* Where the longest waves are wind waves, there is no swell to point at */
-const swellHere=(lat,lon)=>{const v=windy(lat,lon,st.t)?null:sample(lat,lon,st.t);return v&&!hidden(lat,lon,v)?v:null};
+const swellHere=(lat,lon)=>{return windy(lat,lon,st.t)?null:sample(lat,lon,st.t)};
 function ride(clock){
   const dt=Math.min(.05,clock-lastRide);lastRide=clock;const show=near();let n=0;if(swellStyle==='off')return 0;
   const still=swellStyle==='symbols',sets=swellStyle==='crests',spread=still||sets?.5:1,tile=still?60:sets?78:Math.max(30,Math.sqrt(W*Hh/MAXC)),cols=Math.ceil(W/tile),want=Math.min(MAXC,cols*Math.ceil(Hh/tile)),carry=st.play?RATE()*CG/KM/RAD:0;
