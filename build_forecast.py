@@ -303,6 +303,7 @@ def main(out="dist"):
 
     # Spot readings, one row each for swell 1, 2, 3 and wind waves: [period x10, height x10, direction] per step.
     # The fifth row is the whole sea: [total height x10, wind in knots, where the wind comes from] per step.
+    # The sixth is where the reading is taken: [km from the spot, compass direction from the spot].
     table, far = [], []
     for i, cell in enumerate(choose_cells(readings, cells)):
         if cell is None:
@@ -315,7 +316,10 @@ def main(out="dist"):
         sea = np.stack([r[i][1][:, cell] for r in readings])  # hour x field
         rows = np.concatenate([np.stack([v[..., 1] * 10, v[..., 0] * 10, v[..., 2]], -1),
                                (sea * [10, 1.94384, 1])[None]])
-        table.append(np.nan_to_num(rows).round().astype(int).reshape(5, -1).tolist())
+        row, col, km = (int(a[cell]) if k < 2 else float(a[cell]) for k, a in enumerate(cells[i]))
+        dx = ((col / 4 - spots[i]["lon"] + 180) % 360 - 180) * np.cos(np.radians(spots[i]["lat"]))
+        toward = np.degrees(np.arctan2(dx, 90 - row / 4 - spots[i]["lat"])) % 360
+        table.append(np.nan_to_num(rows).round().astype(int).reshape(5, -1).tolist() + [[round(km), round(toward)]])
     print("Read more than 50 km away:", ", ".join(far) or "none")
     with open(f"{folder}/spots.json", "w") as f:
         json.dump(table, f, separators=(",", ":"))

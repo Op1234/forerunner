@@ -69,6 +69,11 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
 
 <style>
 #deck{position:fixed;inset:auto 0 0;background:var(--panel);border-radius:22px 22px 0 0;box-shadow:0 -4px 24px #0a2a3040;padding-bottom:env(safe-area-inset-bottom,0px)}
+#deck{--good:#8f76ee;--c:0%;background:linear-gradient(color-mix(in srgb,var(--good) var(--c),var(--panel)) 0 88px,var(--panel) 150px)}
+#deck.mini{background:linear-gradient(color-mix(in srgb,var(--good) var(--c),var(--panel)) 0 34px,var(--panel) 76px)}
+.word{flex:none;padding:0 9px;border-radius:99px;font-size:15px;line-height:24px;font-weight:700;background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.word[data-w=Good]{background:#4c32b3;color:#fff}.word[data-w=Fair]{background:#d6ccfa;color:#2a1a6e}
+#r-cond .fac{display:grid;grid-template-columns:78px minmax(0,1fr) 122px;gap:12px;align-items:center;min-height:38px;font-size:16px}#r-cond .fac i{height:9px;border-radius:5px;background:var(--line);overflow:hidden}#r-cond .fac i::before{content:"";display:block;height:100%;width:var(--v);border-radius:5px;background:var(--good)}#r-cond .fac small{font-size:15px;color:var(--soft)}
 #peek{padding:0 16px 10px}
 #peek,#peek *{touch-action:none}
 /* Readings redraw while playing: keep the finger on their container, or the swipe is lost */
@@ -76,11 +81,11 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
 #grip{display:block;width:100%;height:22px;min-height:22px;padding:0;border-radius:8px}
 #grip::before{content:"";display:block;width:42px;height:5px;margin:auto;border-radius:3px;background:var(--line);filter:brightness(.85)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;height:30px}
-.top h2{margin:0;flex:1}
+.top h2{margin:0;flex:0 1 auto;min-width:0}
 #find{margin-block:-8px;display:flex;align-items:center;max-width:100%;padding:0;font-size:20px;font-weight:700;border-radius:8px;text-align:left}
 #name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #find::after{content:"";flex:none;width:8px;height:8px;margin:0 4px 4px 10px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
-#which{margin:-8px -10px -8px 0;padding:0 10px;font-size:15px;color:var(--soft);white-space:nowrap}
+#which{flex:none;margin:-8px -10px -8px auto;padding:0 10px;font-size:15px;color:var(--soft);white-space:nowrap}
 .stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:0;padding:2px 0 10px}
 .stat{line-height:1.2;white-space:nowrap}
 .stat .big{display:flex;align-items:baseline;gap:7px;font-size:27px;font-weight:700;letter-spacing:-.02em}
@@ -90,8 +95,9 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
 #mix{padding:0 0 12px;pointer-events:none}
 #bal{display:flex;gap:3px;height:11px}#bal i{border-radius:4px;min-width:4px;transition:width .35s linear,background .35s}#bal i+i{flex:1;background:var(--mark)}
 #bal.flat i{background:var(--line)}
-#mix p{display:flex;justify-content:space-between;gap:12px;margin:6px 0 0;font-size:15px;line-height:20px;white-space:nowrap}#mix p span{color:var(--soft)}#mix b{font-weight:600}
+#mix p{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;margin:7px 0 0;font-size:15px;line-height:20px;white-space:nowrap}#mix p{margin-top:1px}#comb{pointer-events:auto;display:grid;grid-template-columns:44px minmax(0,auto) 8px;justify-content:start;align-items:center;gap:8px;width:100%;min-height:0;margin:5px 0 0;padding:3px 0;border-radius:6px;background:none;font-size:15px;line-height:20px;font-weight:400;text-align:left;white-space:nowrap}@media(max-width:379px){#comb{font-size:14px}}#comb span{color:var(--soft);overflow:hidden;text-overflow:ellipsis}#comb svg{width:7px;height:12px;color:var(--soft)}#mix p span{overflow:hidden;text-overflow:ellipsis}#mix b{font-weight:600}
 #mix .arrow{width:12px;height:12px;margin-right:5px}
+.lab{display:flex;align-items:center;gap:7px}.stat .ask{pointer-events:auto;position:relative;flex:none;width:19px;height:19px;min-height:0;padding:0;border:1.5px solid var(--soft);border-radius:50%;background:none;color:var(--soft);font-size:13px;line-height:1;font-weight:700;text-align:center}.stat .ask::before{content:"";position:absolute;inset:-13px}
 .stat small{display:block;font-size:15px;color:var(--soft)}
 .arrow{flex:none;align-self:center;width:20px;height:20px;fill:currentColor}
 .play{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:start}
@@ -151,7 +157,6 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
 #low::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#0000;border:6px solid var(--ink);box-shadow:0 0 0 2px var(--panel)}
 #ticks{position:relative;height:18px;margin:0 4px 14px;font-size:14px;color:var(--soft)}
 #ticks span{position:absolute;transform:translateX(-50%)}
-#why{border:2px solid var(--line);font-weight:600;font-size:15px}
 @media(min-width:820px){#deck{inset:auto auto 16px 16px;width:400px;border-radius:22px}#legend,#zoom,#toast{bottom:16px}#legend{left:432px}#toast{left:432px;right:auto;bottom:130px}}
 #fan{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;visibility:hidden}
 #fan svg{position:absolute;left:-75px;top:-75px}
@@ -161,9 +166,9 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
     <div id="pull">
       <button id="grip" aria-expanded="false" aria-controls="more" aria-label="Show all details and options"></button>
       <button id="line"></button>
-      <div id="head2"><div class="top"><h2><button id="find" aria-haspopup="dialog"><span id="name"></span></button></h2><button id="which"></button></div>
-      <div class="stats"><div class="stat" id="now"></div><div class="stat" id="sea"></div></div>
-      <div id="mix"><div id="bal"><i></i><i></i></div><p><b id="most"></b><span id="blow"></span></p></div></div>
+      <div id="head2"><div class="top"><h2><button id="find" aria-haspopup="dialog"><span id="name"></span></button></h2><span class="word" id="word" hidden></span><button id="which"></button></div>
+      <div class="stats"><div class="stat"><div class="lab"><small id="nowlab">Swell</small><button class="ask" id="ask" aria-haspopup="dialog" aria-label="Where this swell reading is from, and its numbers">?</button></div><div id="now"></div></div><div class="stat"><div class="lab"><small id="sealab">Wind waves</small><button class="ask" id="why" aria-haspopup="dialog" aria-label="Swell or wind waves: what is the difference?">?</button></div><div id="sea"></div></div></div>
+      <div id="mix"><div id="bal"><i></i><i></i></div><button id="comb" aria-haspopup="dialog"><b>Swell</b><span id="most"></span><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><p><b>Wind</b><span id="blow"></span></p></div></div>
     </div>
     <div class="play">
       <button id="play" aria-label="Play forecast"></button>
@@ -175,6 +180,7 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
       <div role="radiogroup" aria-label="Which swell to show on the map" id="layers"></div>
       <button class="toggle" id="chop" role="switch">Wind waves<small id="s-chop"></small></button>
     </div></div>
+    <div class="row"><button data-r="cond">Conditions<span id="s-cond"></span></button><div class="in" id="r-cond" hidden><div id="facs"></div><p class="hint" id="cond-note"></p></div></div>
     <div class="row"><button data-r="ahead">Longest ahead<span id="s-ahead"></span></button><div class="in" id="r-ahead" hidden></div></div>
     <div class="row"><button data-r="marks">Direction<span id="s-marks"></span></button><div class="in" id="r-marks" hidden>
       <p class="sl" id="swellmarks-l">Swell</p><div class="seg four" id="swellmarks" role="group" aria-labelledby="swellmarks-l"><button data-k="off">Off</button><button data-k="streaks">Streaks</button><button data-k="symbols">Symbols</button></div>
@@ -190,9 +196,9 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
     <div class="row"><button data-r="about">About<span id="s-about"></span></button><div class="in" id="r-about" hidden>
       <p>Swell, wind waves and wind come from NOAA's GFS wave forecast, read at the nearest sea point to each spot. Open-ocean swell: you know your break. Forecasts more than a week ahead are an early outlook.</p>
       <p>Zoomed in, the white fan shows which way your spot is open to the sea. It is a straight-line guide: real swell also bends around headlands.</p>
-      <p><b>Version 4</b>, 30 December 2026.</p>
+      <p><b>Version 5</b>, 31 December 2026.</p>
       <p>Coastlines: Natural Earth. Not affiliated with NOAA. Not for safety decisions.</p>
-      <button id="why" aria-haspopup="dialog">Swell or wind waves?</button></div></div>
+      </div></div>
   </div></div>
 </section>
 
@@ -230,18 +236,26 @@ dialog .fine{font-size:14px;margin:12px 0 4px;text-align:center}
 </dialog>
 
 <style>
-#kinds h2{font-size:25px}
-#kinds h3{margin:12px 0 2px;font-size:18px}
-#kinds p{margin:0}
-#kinds table{border-collapse:collapse;margin:8px 0 10px;width:100%}
-#kinds th,#kinds td{text-align:left;padding:5px 0;border-bottom:1px solid #d5e2dd;font-variant-numeric:tabular-nums}
-#kinds th{font-weight:600;color:#3f6467;font-size:14px}
-#kinds button{margin-top:14px}
+:is(#kinds,#data) h2{font-size:25px}
+:is(#kinds,#data) h3{margin:12px 0 2px;font-size:18px}
+:is(#kinds,#data) p{margin:0}
+:is(#kinds,#data) table{border-collapse:collapse;margin:8px 0 10px;width:100%}
+:is(#kinds,#data) th,:is(#kinds,#data) td{text-align:left;padding:5px 0;border-bottom:1px solid #d5e2dd;font-variant-numeric:tabular-nums}
+:is(#kinds,#data) th{font-weight:600;color:#3f6467;font-size:14px}
+:is(#kinds,#data) button{margin-top:14px}
+#data th,#data td{padding-right:8px}#data tr>:first-child{white-space:nowrap}
 </style>
+<dialog id="data" aria-labelledby="dtitle">
+  <h2 id="dtitle">Behind this reading</h2><p id="dwhen"></p>
+  <h3>Where it's from</h3><p id="dfrom"></p>
+  <h3>What's in the water</h3><table id="dtab"></table>
+  <h3 id="dhow">How the swells combine</h3><table id="dcomb"></table><p id="dshape"></p>
+  <button class="go" id="dclose">Got it</button>
+</dialog>
 <dialog id="kinds" aria-labelledby="ktitle">
   <h2 id="ktitle">Swell or wind waves?</h2>
-  <h3>Swell</h3><p>Waves that have left the wind that made them. Usually cleaner, with more space between them.</p>
-  <h3>Wind waves</h3><p>Waves the wind is still pushing. Often messier, but they can be good where they wrap into a beach with offshore wind, or once the wind drops or turns.</p>
+  <h3>Swell</h3><p>Waves that have left the wind that made them. Usually longer in period, with more space between them.</p>
+  <h3>Wind waves</h3><p>Waves the wind is still pushing. Usually shorter in period, steeper and closer together. They can still be good where they wrap into a beach with offshore wind, or once the wind drops or turns.</p>
   <h3>Where NOAA draws the line</h3><p>Longer-period waves move faster, so only stronger wind can keep pushing them. As a rough guide:</p>
   <table><tr><th>Wind</th><th>Counts as wind waves up to</th></tr><tr><td>10 kt</td><td>6s</td></tr><tr><td>15 kt</td><td>8s</td></tr><tr><td>20 kt</td><td>11s</td></tr><tr><td>25 kt</td><td>14s</td></tr></table>
   <p>In strong wind, the same waves can switch label from one reading to the next.</p>
@@ -710,7 +724,7 @@ function pick(s){
   for(const x of [...SPOTS,pin])x.el.setAttribute('aria-pressed',x===s);
   pin.el.hidden=s!==pin;st.spot=s;if(s!==pin)try{localStorage.setItem('spot',s.name)}catch{}
   $('name').textContent=s.name;
-  series=[];for(let h=0;h<=FULL;h+=STEP)series.push({h,T:0,H:0,...spotAt(s,h),long:longAt(s,h),chop:s===pin?null:wavesAt(s,h).find(x=>x.n===4)});
+  series=[];for(let h=0;h<=FULL;h+=STEP)series.push({h,T:0,H:0,...spotAt(s,h),long:longAt(s,h),chop:s===pin?null:wavesAt(s,h).find(x=>x.n===4),c:rate(s,h)});
   chart();show(st.t);readout();details();fan();
 }
 /* Long swells ahead: the peaks of 13s or more, at least 18 hours apart */
@@ -726,10 +740,10 @@ function chart(){
   const el=$('chart'),w=el.clientWidth;if(!w||!series.length)return;
   const all=w*FULL/SPAN,bw=all/series.length,h=BAR-3;
   /* Solid bar: the waves in the reading above. Faint top: a longer swell in the water at the same time */
-  const tall=T=>Math.max(5,(T-4)/18*h),bar=(i,y,H,x,o)=>`<rect x="${(i*bw).toFixed(1)}" y="${(BAR-y).toFixed(1)}" width="${Math.max(1,bw-.8).toFixed(1)}" height="${H.toFixed(1)}" opacity="${((st.low>4&&x.T<st.low||x.H<st.tall?.35:1)*(x.h-nowH>WEEK?.6:1)*o).toFixed(2)}" fill="${x.T?`rgb(${colour(x.T)})`:'#ffffff40'}"/>`;
+  const tall=T=>Math.max(5,(T-4)/18*(h-8)),bar=(i,y,H,x,o)=>`<rect x="${(i*bw).toFixed(1)}" y="${(BAR-y).toFixed(1)}" width="${Math.max(1,bw-.8).toFixed(1)}" height="${H.toFixed(1)}" opacity="${((st.low>4&&x.T<st.low||x.H<st.tall?.35:1)*(x.h-nowH>WEEK?.6:1)*o).toFixed(2)}" fill="${x.T?`rgb(${colour(x.T)})`:'#ffffff40'}"/>`;
   el.innerHTML=`<svg width="${w}" height="${BAR}"><g id="bars">`+series.map((x,i)=>{const H=x.T?tall(x.T):3,l=x.long;
-    return (x.T||!x.chop?bar(i,H,H,x,1):`<rect x="${(i*bw).toFixed(1)}" y="${(BAR-tall(x.chop.T)).toFixed(1)}" width="${Math.max(1,bw-.8).toFixed(1)}" height="${tall(x.chop.T).toFixed(1)}" opacity=".75" fill="var(--mark)"/>`)+(l&&l.T>x.T+.5?bar(i,tall(l.T),tall(l.T)-H-1,{...l,h:x.h},.5):'')}).join('')
-   +(nowH+WEEK<FULL-30?`<text x="${(all*(nowH+WEEK)/FULL+8).toFixed(1)}" y="15" fill="#fff" stroke="var(--strip)" stroke-width="4" paint-order="stroke" font-size="13" font-weight="600" id="early" data-x="${(all*(nowH+WEEK)/FULL+8).toFixed(1)}" style="transition:opacity .25s">Early outlook</text>`:'')
+    return (x.T||!x.chop?bar(i,H,H,x,1):`<rect x="${(i*bw).toFixed(1)}" y="${(BAR-tall(x.chop.T)).toFixed(1)}" width="${Math.max(1,bw-.8).toFixed(1)}" height="${tall(x.chop.T).toFixed(1)}" opacity=".75" fill="var(--mark)"/>`)+(l&&l.T>x.T+.5?bar(i,tall(l.T),tall(l.T)-H-1,{...l,h:x.h},.5):'')+(x.c&&x.c.word!=='Poor'?`<rect x="${(i*bw).toFixed(1)}" y="0" width="${(bw+.3).toFixed(1)}" height="6" opacity="${((x.c.word==='Fair'?.45:1)*(x.h-nowH>WEEK?.6:1)).toFixed(2)}" fill="#b8a5ff"/>`:'')}).join('')
+   +(nowH+WEEK<FULL-30?`<text x="${(all*(nowH+WEEK)/FULL+8).toFixed(1)}" y="22" fill="#fff" stroke="var(--strip)" stroke-width="4" paint-order="stroke" font-size="13" font-weight="600" id="early" data-x="${(all*(nowH+WEEK)/FULL+8).toFixed(1)}" style="transition:opacity .25s">Early outlook</text>`:'')
    +`</g><rect id="where" y="${BAR-3}" height="3" rx="1.5" width="${(w*SPAN/FULL).toFixed(1)}" fill="#fff" opacity=".75"/></svg>`
    +`<g id="head"><path d="M0 -3V${BAR+3}" stroke="var(--panel)" stroke-width="6"/><path d="M0 -3V${BAR+3}" stroke="var(--ink)" stroke-width="3"/></g>`;
   const z=st.spot?.zone||phone,f=shorter(z)[2];let d='',from=0,was=f.format(date(0));
@@ -751,22 +765,60 @@ const sec=(T,rgb)=>`<span class="sec" style="background:rgb(${rgb.map(Math.round
 const windRGB=()=>WAVE[look].patch.map(v=>v*255);
 /* Swell against wind waves, by wave power: height squared times period. 1 is all swell, 0 is all wind waves */
 function balance(all){let a=0,b=0;for(const x of all)x.n<4?a+=power(x):b+=power(x);return a+b<.6?null:a/(a+b)}
+/* ---- Conditions: a first guess, from Owen's numbers for Rockaway. Each part scores 0 to 1; the weakest one sets the limit ---- */
+const curveAt=(x,pts)=>{if(x<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){const [a,p]=pts[i-1],[b,q]=pts[i];return p+(q-p)*(x-a)/(b-a)}return pts[pts.length-1][1]};
+/* Most spots are best from 0.7 to 3m. These ones need more and hold more */
+const HOLDS=new Set(['Nazaré','Mullaghmore','Mavericks','Jaws','Dungeons','Punta de Lobos','Shipstern Bluff','Waimea Bay','Todos Santos Island','Cortes Bank','Nelscott Reef']);
+const SIZE=[[.25,0],[.5,.45],[.7,.8],[1.1,1],[3,1],[4,.72],[5.5,.5],[8,.35]],SIZEBIG=[[.7,0],[1.5,.45],[2.5,.8],[3,1],[7,1],[10,.72],[14,.5]];
+const PERIOD=[[5,.05],[7,.35],[8,.6],[9,.85],[10,1]];
+const TUNE={'Rockaway':{T:[...PERIOD,[14,1],[17,.6]],note:'Set from local knowledge: best at 9 to 14s.'}};
+/* Wind: how much a spot can take depends on which way it blows, and for offshore wind on the size of the waves */
+function windScore(kt,off,H){
+  const most=curveAt(H,[[.5,7],[.7,15.5],[1,16],[2,22],[3,28]]),o=curveAt(kt,[[most,1],[most*1.35,.55],[most*1.8,.1]]),x=curveAt(kt,[[7,1],[13,.6],[22,.15]]),on=curveAt(kt,[[4,1],[8,.6],[16,.1]]),c=Math.cos(off*RAD); /* 1 is straight onshore, -1 straight offshore */
+  return c<0?x+(o-x)*Math.min(1,-c*1.3):x+(on-x)*Math.min(1,c*1.3);
+}
+/* Rates the strongest swell, or the wind waves when there is no swell */
+function rate(s,h){
+  const f=s.face,sea=s===pin?null:seaAt(s,h);if(f==null||!sea)return null;
+  const v=spotAt(s,h)||wavesAt(s,h)[0]||null,w={kt:sea.wind,from:sea.from,shore:shore(s,sea.from)},big=HOLDS.has(s.name),t=TUNE[s.name]||{},H=v?.H||0;
+  const parts={size:curveAt(H,big?SIZEBIG:SIZE),period:v?curveAt(v.T,t.T||PERIOD):0,dir:v?curveAt(Math.abs(wrap(v.from-f)),[[65,1],[90,.6],[120,.1]]):0,wind:windScore(w.kt,Math.abs(wrap(w.from-f)),H)};
+  const all=Object.values(parts),low=Math.min(...all),score=low*(.7+.3*all.reduce((a,b)=>a+b)/4);
+  return{score,parts,word:score>=.7?'Good':score>=.4?'Fair':'Poor',big,H,T:v?.T||0,w,from:v?.from};
+}
+/* How the swells combine. Heights add as the root of the sum of squares; the biggest tenth of waves average 1.27 times that.
+   Shown as a multiple of the largest single height, so one swell alone is about 1.3 */
+function combine(h){
+  const now=(st.spot===pin?[]:wavesAt(st.spot,h)).filter(v=>v.H>=.3),swells=now.filter(v=>v.n<4).sort((a,b)=>b.H-a.H),chop=now.find(v=>v.n===4)||null,all=[...swells,...(chop?[chop]:[])];if(!all.length)return null;
+  const most=Math.max(...all.map(v=>v.H)),total=Math.sqrt(all.reduce((n,v)=>n+v.H*v.H,0)),main=swells.filter(v=>v.H>=swells[0].H*.25);
+  /* A second swell shapes the waves only if it is at least half the size of the biggest */
+  let turn=0,gap=0;const strong=main.filter(v=>v.H>=swells[0].H*.5);for(const a of strong){turn=Math.max(turn,Math.abs(wrap(a.from-strong[0].from)));gap=Math.max(gap,Math.abs(a.T-strong[0].T))}
+  const shape=strong.length<2?'':turn<10?'long lines':turn<=30?'spread peaks':'close peaks';
+  return{times:1.27*total/most,sets:1.27*total,total,n:main.length,turn:Math.round(turn),gap:Math.round(gap),shape,main,strong,all,chop:chop&&chop.H>=most*.25?chop:null};
+}
+/* Wind line: what the wind is doing, and whether it is still driving the wind waves */
+const driving=(w,chop)=>chop&&w.wind>=8&&Math.abs(wrap(w.from-chop.from))<=45;
 function readout(){
   const spot=st.spot!==pin,all=spot?wavesAt(st.spot,st.t):[],at=spotAt(st.spot,st.t),x=at?.wind?null:at,wind=at?.wind?at:all.find(y=>y.n===4),sea=spot?seaAt(st.spot,st.t):null,share=spot?balance(all):at?+!at.wind:null;
-  $('now').innerHTML=x?`<small>Swell from ${way(x.from)}</small><div class="big">${arrow(x.from)}<span>${x.H.toFixed(1)}m</span>${sec(x.T,colour(x.T))}</div>`:'<small>Swell</small><div class="big"><em>None</em></div>';
-  $('sea').innerHTML=wind?`<small>Wind waves from ${way(wind.from)}</small><div class="big">${arrow(wind.from)}<span>${wind.H.toFixed(1)}m</span>${sec(wind.T,windRGB())}</div>`:`<small>Wind waves</small><div class="big"><em>${spot?'None':'–'}</em></div>`;
+  $('now').innerHTML=x?`<div class="big">${arrow(x.from)}<span>${x.H.toFixed(1)}m</span>${sec(x.T,colour(x.T))}</div>`:'<div class="big"><em>None</em></div>';
+  $('sea').innerHTML=wind?`<div class="big">${arrow(wind.from)}<span>${wind.H.toFixed(1)}m</span>${sec(wind.T,windRGB())}</div>`:`<div class="big"><em>${spot?'None':'–'}</em></div>`;
+  $('nowlab').textContent=x?'Swell, '+way(x.from):'Swell';$('sealab').textContent=wind?'Wind waves, '+way(wind.from):'Wind waves';
   const two=$('bal').children;$('bal').className=share===null?'flat':'';two[0].hidden=share===0;two[0].style.width=(share??.5)*100+'%';two[0].style.background=x&&share!==null?`rgb(${colour(x.T)})`:'';
-  $('most').textContent=!spot?MAPS[layer]+(layer==='long'?' waves here':' here'):share===null?'Nearly flat':share>=.65?'Mostly swell':share<=.35?'Mostly wind waves':'Mixed';
+  const m=combine(st.t);$('most').textContent=!spot?MAPS[layer]+(layer==='long'?' waves here':' here'):!m?'Nearly flat':`Sets ~${m.times.toFixed(1)}x · `+(!m.n?'wind waves only':m.n===1?(m.chop?'1 swell + wind waves':'1 swell'):`${m.n} swells${m.shape?', '+m.shape:''}`);
+  const c=rate(st.spot,st.t);$('word').hidden=!c;$('word').textContent=$('word').dataset.w=c?.word||'';deck.style.setProperty('--c',c?Math.round(curveAt(c.score,[[.39,0],[.4,9],[.69,20],[.7,38],[1,58]]))+'%':'0%');
   const blowing=sea&&sea.wind>2,on=blowing?shore(st.spot,sea.from):'';
-  $('blow').innerHTML=!spot?'Wind shows at surf spots':blowing?`${arrow(sea.from)}Wind ${sea.wind}kt ${on||'from '+way(sea.from)}`:sea?'Hardly any wind':'';
+  $('blow').innerHTML=!spot?'Shows at surf spots':blowing?`${arrow(sea.from)}${sea.wind}kt ${on||'from '+way(sea.from)}${driving(sea,m?.chop)?', feeds wind waves':''}`:sea?'Hardly any':'';
   $('clock').textContent=brief(st.t)+(away()?' there':'');$('chart').setAttribute('aria-valuenow',Math.round(st.t));$('chart').setAttribute('aria-valuetext',say(st.t));head();
-  $('line').innerHTML=`<b>${st.spot.name}</b>${x?`<span>${x.H.toFixed(1)}m</span>${sec(x.T,colour(x.T))}`:''}${x&&wind?'<span>+</span>':''}${wind?`<span>${wind.H.toFixed(1)}m</span>${sec(wind.T,windRGB())}<span>${st.spot.name.length>13?'wind':'wind waves'}</span>`:''}${x||wind?'':'<span>Flat</span>'}`;
+  $('line').innerHTML=`<b>${st.spot.name}</b>${c?`<span class="word" data-w="${c.word}">${c.word}</span>`:''}${x?`<span>${x.H.toFixed(1)}m</span>${sec(x.T,colour(x.T))}`:''}${x&&wind?'<span>+</span>':''}${wind?`<span>${wind.H.toFixed(1)}m</span>${sec(wind.T,windRGB())}`:''}${x||wind?'':'<span>Flat</span>'}`;
   if(up)numbers();
 }
 /* The part of the opened-out panel that changes with time */
 function numbers(){
   if(!st.spot)return;const spot=st.spot!==pin,all=spot?wavesAt(st.spot,st.t):[],sea=spot?seaAt(st.spot,st.t):null,wind=all.find(x=>x.n===4);
   $('s-waves').textContent=sea?`${sea.H.toFixed(1)}m in total`:MAPS[layer]+' on the map';
+  const c=rate(st.spot,st.t);$('s-cond').textContent=c?c.word:'Only at surf spots';
+  $('facs').innerHTML=!c?'':[['Size','size',`${c.H.toFixed(1)}m`],['Period','period',`${c.T.toFixed(0)}s`],['Direction','dir',c.from==null?'–':way(c.from)],['Wind','wind',`${c.w.kt}kt ${c.w.shore}`]].map(([n,k,t])=>`<div class="fac">${n}<i style="--v:${Math.round(c.parts[k]*100)}%"></i><small>${t}</small></div>`).join('');
+  const m=combine(st.t);if(m)$('facs').innerHTML+=`<p class="hint">Combined height ${m.total.toFixed(1)}m, with sets around ${m.sets.toFixed(1)}m. "Sets" compares the biggest tenth of waves with the largest single swell or wind wave. One swell alone is about 1.3x and two equal ones 1.8x.</p>`;
+  $('cond-note').textContent=!c?'':`${c.big?'Rated as a big-wave spot, best from about 3m.':'Rated for most spots: best from 0.7 to 3m.'} ${TUNE[st.spot.name]?.note||''} The weakest part sets the limit. Bigger waves can take more offshore wind. Heights are for open water: reefs, sandbars and tide shape what breaks.`;
   $('s-chop').textContent=wind?`${wind.H.toFixed(1)}m, ${wind.T.toFixed(0)}s from ${way(wind.from)}`:spot?'None now':'';
   for(const b of $('layers').children){const k=b.dataset.k,v=!spot?(k===layer?spotAt(pin,st.t):null):k==='long'?longAt2(st.spot,st.t):all.find(x=>'s'+x.n===k);
     b.innerHTML=`<b>${MAPS[k]}</b><small>${v?`${v.H.toFixed(1)}m, ${v.T.toFixed(0)}s`:spot?'None now':''}</small>${v?arrow(v.from):'<i></i>'}<small>${v?way(v.from):''}</small>`}
@@ -879,6 +931,18 @@ $('find').onclick=()=>{setPlay(false);rows=SPOTS.map((s,i)=>({s,i,v:spotAt(s,st.
 $('q').oninput=drawList;$('shut').onclick=()=>finder.close();finder.onclick=e=>{if(e.target===finder)finder.close()};
 $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=SPOTS[b.dataset.i];finder.close();pick(s);touched=true;vx=vy=0;fly=calm?null:s;if(calm){st.lat=s.lat;st.lon=s.lon}};
 let fly=null;
+/* The numbers behind the words */
+const WORDS={'long lines':'Swells less than 10° apart line up, so waves tend to come in long lines.','spread peaks':'Swells 10 to 30° apart cross a little, so high points form but sit well apart.','close peaks':'Swells more than 30° apart cross more, so peaks form closer together and waves are shorter along the beach.'};
+const dataBox=$('data');function behind(){
+  setPlay(false);const p=st.spot,h=st.t,m=combine(h),at=p===pin?null:table[SPOTS.indexOf(p)]?.[5],here=p===pin?spotAt(p,h):null,row=(...a)=>`<tr>${a.map((v,i)=>i?`<td>${v}</td>`:`<th>${v}</th>`).join('')}</tr>`;
+  $('dwhen').textContent=`${p.name}, ${say(h)}`;
+  $('dfrom').textContent=p===pin?'The forecast at the point you tapped, for the swell on the map.':`${at?`The forecast point is about ${at[0]} km ${way(at[1])} of ${p.name}. `:''}It is open water, not the size of the breaking wave.`;
+  $('dtab').innerHTML='<tr><th></th><th>Height</th><th>Period</th><th>From</th></tr>'+(m?.main||[]).map((v,i)=>row('Swell '+(i+1),v.H.toFixed(1)+'m',v.T.toFixed(0)+'s',`${way(v.from)} ${Math.round(v.from)}°`)).join('')+(m?.all.find(v=>v.n===4)?(w=>row('Wind waves',w.H.toFixed(1)+'m',w.T.toFixed(0)+'s',`${way(w.from)} ${Math.round(w.from)}°`))(m.all.find(v=>v.n===4)):'')+(here?row(here.wind?'Wind waves':'Swell',here.H.toFixed(1)+'m',here.T.toFixed(0)+'s',way(here.from)):m?'':'<tr><td colspan="4">Nearly flat</td></tr>');
+  $('dcomb').innerHTML=m?(m.shape?row(`Angle, swells 1–${m.strong.length}`,m.turn+'° apart')+row(`Period, swells 1–${m.strong.length}`,m.gap+'s apart'):'')+row('Combined height',m.total.toFixed(1)+'m')+row('Sets, about',`${m.sets.toFixed(1)}m, or ${m.times.toFixed(1)}x`):'';
+  $('dshape').textContent=(m?.shape?WORDS[m.shape]+' Sandbars, reefs and tide also decide where peaks form. ':m?.n>1?'The second swell is less than half the size of the biggest, so it changes the shape less. ':'')+(m?'Sets are the biggest tenth of waves, compared with the largest swell or wind wave.':'');
+  $('dhow').hidden=!m;dataBox.showModal();dataBox.scrollTop=0;
+}
+$('ask').onclick=$('comb').onclick=behind;$('dclose').onclick=()=>dataBox.close();dataBox.onclick=e=>{if(e.target===dataBox)dataBox.close()};
 const kinds=$('kinds');$('why').onclick=()=>{setPlay(false);kinds.showModal();kinds.scrollTop=0};$('kclose').onclick=()=>kinds.close();kinds.onclick=e=>{if(e.target===kinds)kinds.close()};
 
 /* Drag, flick, pinch, tap */
