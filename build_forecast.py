@@ -194,6 +194,19 @@ def write_tiles(job):
                 f.write(gzip.compress(d.tobytes(), 6, mtime=0))
 
 
+def pack_air(speed, coming_from):
+    """Wind for the moving streaks, one value a degree: speed east and north in half metres a second, plus 128. 0 = land."""
+    row, col = np.round((90 - (80 - (np.arange(160) + 0.5))) * 4).astype(int), (np.arange(360) * 4 + 2 + 720) % 1440
+    speed, toward = speed[row][:, col], np.radians(coming_from[row][:, col])
+    sea = np.isfinite(speed) & np.isfinite(toward)
+    if not sea.any():
+        return pack(np.zeros((2, 160, 360), np.uint8))
+    dist, (iy, ix) = distance_transform_edt(~sea, return_indices=True)
+    speed, toward = speed[iy, ix], toward[iy, ix]  # reach a little way inland, so streaks run up to the coast
+    east, north = (np.clip(np.round(-speed * f(toward) * 2) + 128, 1, 255) for f in (np.sin, np.cos))
+    return pack((np.stack([east, north]) * (dist <= 2)).astype(np.uint8))
+
+
 def longest(waves):
     """The longest-period waves at each point, swell or wind waves, and whether they are wind waves."""
     h, t = np.nan_to_num(waves[:, 0]), np.nan_to_num(waves[:, 1])
@@ -247,6 +260,8 @@ def work(job):
         for name, layer in zip(LAYERS, (longest(small), *small)):
             with open(f"{folder}/{name}/{hour // MAP_STEP}.bin", "wb") as f:
                 f.write(pack(tidy(*layer)))
+        with open(f"{folder}/air/{hour // MAP_STEP}.bin", "wb") as f:
+            f.write(pack_air(sea[1], sea[2]))
         full = waves[:, :, CLOSE_ROW][:, :, :, CLOSE_COL]
         for name, layer in zip(LAYERS[:4], (longest(full), *full[:3])):
             windy = layer[3] if len(layer) > 3 else None
@@ -285,6 +300,7 @@ def main(out="dist"):
         os.makedirs(f"{folder}/{layer}")
     for layer in LAYERS[:4]:
         os.makedirs(f"{folder}/close/{layer}")
+    os.makedirs(f"{folder}/air")
     scratch = tempfile.mkdtemp()
 
     turn = directions_point_away(fetch_hour(run, 0))
@@ -328,7 +344,7 @@ def main(out="dist"):
     with open(f"{out}/data/latest.json", "w") as f:
         json.dump({"run": run.strftime(stamp), "built": datetime.now(timezone.utc).strftime(stamp),
                    "folder": name, "hours": LAST_HOUR, "mapStep": MAP_STEP, "spotStep": SPOT_STEP,
-                   "close": True}, f)
+                   "close": True, "air": True}, f)
     size = sum(os.path.getsize(os.path.join(d, x)) for d, _, fs in os.walk(out) for x in fs)
     print(f"Finished in {time.time() - began:.0f}s, site is {size / 1e6:.1f} MB")
 

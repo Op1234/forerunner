@@ -37,6 +37,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-he
 h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02em}
 #note{margin:3px 0 0;font-size:14px}
 #plan{background:var(--panel);color:var(--ink);font-weight:600;white-space:nowrap}
+#flags{position:absolute;left:0;top:0;width:0;height:0;visibility:hidden}#flags svg{position:absolute;left:-210px;top:-210px;overflow:visible}
+#legend .blue.white::before{background:linear-gradient(90deg,#0d343a22,#0d343a);height:3px}#legend.plain .ramp,#legend.plain .nums,#legend.plain b{display:none}
 #marks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #marks>*{position:absolute;left:0;top:0;white-space:nowrap}
 .spot{pointer-events:none;width:44px;height:44px;margin:-22px;padding:0;font-size:14px;font-weight:500;text-align:left;text-shadow:0 0 2px #06262b,0 0 3px #06262b,0 0 5px #06262b,0 1px 8px #06262b}
@@ -62,7 +64,7 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
   <canvas id="globe" tabindex="0" role="application" aria-label="Globe of swell period. Drag or use the arrow keys to turn it, plus and minus to zoom."></canvas>
   <div id="marks"><div id="fan"></div></div>
   <header><div><h1>Forerunner</h1><p id="note">Loading the forecast</p></div></header>
-  <button id="legend" aria-label="Swell period colours. Open the filter"><b id="lname">Swell period</b><span class="ramp" id="lramp"><i id="ldim"></i></span><span class="nums" id="lnums"></span><span class="blue" id="lblue">Wind waves</span></button>
+  <button id="legend" aria-label="Swell period colours. Open the filter"><b id="lname">Swell period</b><span class="ramp" id="lramp"><i id="ldim"></i></span><span class="nums" id="lnums"></span><span class="blue" id="lblue">Wind waves</span><span class="blue white" id="lair">Wind</span></button>
   <div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
   <div id="toast" role="status" hidden></div>
 </main>
@@ -176,17 +178,16 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
     </div>
   </div>
   <div id="more"><div id="rows">
+    <div class="row"><button data-r="lays">Layers<span id="s-lays"></span></button><div class="in" id="r-lays" hidden>
+      <p class="sl">On the map</p><button class="toggle" role="switch" data-k="colour">Swell colours</button><button class="toggle" role="switch" data-k="arrows">Swell arrows</button><button class="toggle" role="switch" data-k="chop">Wind waves</button><button class="toggle" role="switch" data-k="air">Wind</button>
+      <p class="sl">At your spot</p><button class="toggle" role="switch" data-k="fs">Swell symbols</button><button class="toggle" role="switch" data-k="fw">Wind wave symbol</button><button class="toggle" role="switch" data-k="fa">Wind symbol</button>
+      <p class="hint" id="nearhint"></p><p class="hint" id="opento"></p></div></div>
     <div class="row"><button data-r="waves">Waves<span id="s-waves"></span></button><div class="in" id="r-waves" hidden>
       <div role="radiogroup" aria-label="Which swell to show on the map" id="layers"></div>
-      <button class="toggle" id="chop" role="switch">Wind waves<small id="s-chop"></small></button>
+      <p class="hint">Wind waves: <span id="s-chop"></span></p>
     </div></div>
     <div class="row"><button data-r="cond">Conditions<span id="s-cond"></span></button><div class="in" id="r-cond" hidden><div id="facs"></div><p class="hint" id="cond-note"></p></div></div>
     <div class="row"><button data-r="ahead">Longest ahead<span id="s-ahead"></span></button><div class="in" id="r-ahead" hidden></div></div>
-    <div class="row"><button data-r="marks">Direction<span id="s-marks"></span></button><div class="in" id="r-marks" hidden>
-      <p class="sl" id="swellmarks-l">Swell</p><div class="seg four" id="swellmarks" role="group" aria-labelledby="swellmarks-l"><button data-k="off">Off</button><button data-k="streaks">Streaks</button><button data-k="symbols">Symbols</button></div>
-      <p class="sl" id="windmarks-l">Wind waves</p><div class="seg four" id="windmarks" role="group" aria-labelledby="windmarks-l"><button data-k="off">Off</button><button data-k="streaks">Streaks</button><button data-k="symbols">Symbols</button></div>
-      <button class="toggle" id="patch" role="switch">Blue patch under wind waves</button>
-      <p class="hint" id="nearhint"></p><p class="hint" id="opento"></p></div></div>
     <div class="row"><button data-r="filter">Filter<span id="s-filter"></span></button><div class="in" id="r-filter" hidden>
       <label class="sl" for="low" id="lowtext"></label><div class="bar"><div id="scale"><div id="dim"></div></div><input id="low" type="range" min="4" max="22" step="1" value="10"></div><div id="ticks"></div>
       <label class="sl" for="tall" id="talltext"></label><input id="tall" type="range" min="0" max="6" step="0.5" value="0"></div></div>
@@ -196,7 +197,7 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
     <div class="row"><button data-r="about">About<span id="s-about"></span></button><div class="in" id="r-about" hidden>
       <p>Swell, wind waves and wind come from NOAA's GFS wave forecast, read at the nearest sea point to each spot. Open-ocean swell: you know your break. Forecasts more than a week ahead are an early outlook.</p>
       <p>Zoomed in, the white fan shows which way your spot is open to the sea. It is a straight-line guide: real swell also bends around headlands.</p>
-      <p><b>Version 5</b>, 31 December 2026.</p>
+      <p><b>Version 6</b>, 31 December 2026.</p>
       <p>Coastlines: Natural Earth. Not affiliated with NOAA. Not for safety decisions.</p>
       </div></div>
   </div></div>
@@ -365,6 +366,15 @@ function sample(lat,lon,t){
   return{T:m('T'),H:m('H'),x,y,from:(Math.atan2(-x,-y)/RAD+360)%360};
 }
 /* Wind waves have their own frames, fetched only while they are switched on */
+/* Wind over the sea, one reading a degree, fetched only while it is switched on. Two planes: speed east and north, 0 = none */
+let airs=[];const airAsked=new Set(),AW=360,AH=160;
+async function fetchAir(k){
+  airAsked.add(k);active++;
+  try{const res=await fetch(`data/${info.folder}/air/${k}.bin`);if(!res.ok)throw Error(res.status);
+    const raw=new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    for(let i=0;i<raw.length;i+=AW)for(let x=i+1;x<i+AW;x++)raw[x]+=raw[x-1];airs[k]=raw;
+  }catch(e){console.error('wind',k,e);setTimeout(()=>airAsked.delete(k),8000)}finally{active--;pump()}
+}
 let gust=[];const gustAsked=new Set();
 function gustAt(lat,lon,t){
   const k=frameAt(t),f=t/GAP-k;if(!gust[k]||!gust[k+1])return null;
@@ -420,7 +430,8 @@ function pump(){
   if(!info||fails>8)return;const k0=frameAt(st.t);
   const want=st.spot===pin?FRAMES:Math.min(FRAMES,10); /* two and a half days ahead, to save mobile data */
   for(let i=0;i<want&&active<4;i++){const k=(k0+i)%FRAMES;if(!cur[k]&&!asked.has(k))fetchFrame(k,round);
-    if(chop&&i<10&&active<4&&!gust[k]&&!gustAsked.has(k))fetchFrame(k,round,true)}
+    if(chop&&i<10&&active<4&&!gust[k]&&!gustAsked.has(k))fetchFrame(k,round,true);
+    if(LAY.air&&info.air&&i<10&&active<4&&!airs[k]&&!airAsked.has(k))fetchAir(k)}
 }
 /* The site moves to a new forecast folder a few times a day, so an app left open needs to notice */
 async function checkRun(broken){
@@ -511,16 +522,19 @@ const CREST=`#version 300 es
 precision highp float;
 layout(location=0) in vec4 a;layout(location=1) in vec4 b; /* x, y, heading x, heading y | length or gap in pixels, alpha, kind, strength */
 uniform vec2 size;uniform float dpr;out vec2 v;out vec2 q;out float w;out float gap;out vec2 kind;
-void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.,n=a.zw,m=vec2(-n.y,n.x);float wind=mod(b.z,2.);
- if(b.z<1.5)q=vec2((c.x*.5-.5)*b.x,c.y*(wind>.5?2.5+1.7*b.w:2.2));
+void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.,n=a.zw,m=vec2(-n.y,n.x);float wind=mod(b.z,2.),bend=(b.z-6.5)*1.25;
+ if(b.z>5.5)q=vec2(mix(-b.x-1.,1.5,c.x*.5+.5),c.y*(2.6+abs(bend)*b.x*.5)+bend*b.x*.12);
+ else if(b.z<1.5)q=vec2((c.x*.5-.5)*b.x,c.y*(wind>.5?2.5+1.7*b.w:2.2));
  else if(b.z<3.5){float A=wind>.5?7.+2.*b.w:10.+b.x*1.15;q=vec2(mix(-2.*b.x-A*.45-5.,4.,c.x*.5+.5),c.y*(A+3.));}
  else q=vec2(mix(-b.x-6.,6.,c.x*.5+.5),c.y*13.);
- float s=b.z>3.5?.42:1.; /* symbols are drawn small */
+ float s=b.z>5.5?1.:b.z>3.5?.42:1.; /* symbols are drawn small */
  vec2 p=(a.xy+(n*q.x+m*q.y)*s)*dpr;kind=vec2(b.z,b.w);gap=b.x;v=c;w=b.y;gl_Position=vec4(p/size*2.-1.,0,1);}`;
 const CRESTF=`#version 300 es
 precision highp float;in vec2 v;in vec2 q;in float w;in float gap;in vec2 kind;uniform vec3 dash,dash2;out vec4 o;
 float seg(vec2 p,vec2 a,vec2 b){p-=a;b-=a;return length(p-b*clamp(dot(p,b)/dot(b,b),0.,1.));}
-void main(){bool wind=mod(kind.x,2.)>.5;vec3 col=wind?mix(dash,dash2,kind.y):vec3(1.,.99,.96); /* white: swell. Otherwise: wind waves */
+void main(){
+ if(kind.x>5.5){float t=clamp(-q.x/gap,0.,1.),d=abs(q.y-(kind.x-6.5)*1.25*t*t*gap*.5),r=(.5+.45*kind.y)*(1.-.45*t),a=w*smoothstep(r+.75,r-.25,d)*(1.-t)*(1.-t*.4)*smoothstep(1.2,-1.5,q.x);o=vec4(a);return;} /* wind */
+ bool wind=mod(kind.x,2.)>.5;vec3 col=wind?mix(dash,dash2,kind.y):vec3(1.,.99,.96); /* white: swell. Otherwise: wind waves */
  if(kind.x<1.5){float x=v.x*.5+.5,a=w*x*x*smoothstep(1.,.93,x)*smoothstep(1.,.15,abs(v.y)/(.35+.65*x));o=vec4(col*a,a);return;}
  float line=0.,shade=0.;
  if(kind.x<3.5){ /* a set of three bowed crests, the leader boldest, each with a shadow behind it. The gap is the period */
@@ -631,17 +645,16 @@ const WAVE={reef:{patch:[.12,.42,1],deep:[.02,.12,.66],patchDash:[[.42,.72,1],[.
 const keepIt=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 /* Direction marks only come in close to a coast, so the whole-ocean view stays clean. 0 hidden, 1 fully shown */
 const NEAR=[3.1,4.1],near=()=>smooth(NEAR[0],NEAR[1],st.zoom);let wasNear=null;
-function nearText(){const n=st.zoom>=(NEAR[0]+NEAR[1])/2;if(n===wasNear)return;wasNear=n;$('nearhint').textContent=n?'Direction shows at this zoom.':'Direction shows once you zoom in.';$('lblue').textContent=n||patch?'Wind waves':'Wind waves: zoom in'}
-const press4=(id,k)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',b.dataset.k===k)};
-function marksText(){const w=chop?windStyle:'off',cap=x=>x[0].toUpperCase()+x.slice(1);$('s-marks').textContent=swellStyle===w?cap(w):swellStyle==='off'?`Wind waves: ${w}`:w==='off'?`Swell: ${swellStyle}`:`Swell ${swellStyle}, wind ${w}`}
-function setSwellStyle(k){swellStyle=STYLES[k]||'symbols';press4('swellmarks',swellStyle);keepIt('swellmark',swellStyle);for(const c of riders){c.life=0;c.v=null}marksText()}
-function setChop(v,k){chop=v;if(k&&k!=='off'&&STYLES[k])windStyle=k;for(const c of caps){c.life=0;c.v=null}
-  $('chop').setAttribute('aria-checked',v);press4('windmarks',v?windStyle:'off');$('patch').hidden=!v;$('lblue').hidden=!v;
-  keepIt('windwaves',v?'on':'off');keepIt('windmark',windStyle);marksText();fit();layout();pump()}
-function setPatch(v){patch=v;wasNear=null;$('patch').setAttribute('aria-checked',v);keepIt('bluepatch',v?'on':'off')}
-$('chop').onclick=()=>setChop(!chop);$('patch').onclick=()=>setPatch(!patch);
-$('swellmarks').onclick=e=>{const k=e.target.dataset.k;if(k)setSwellStyle(k)};
-$('windmarks').onclick=e=>{const k=e.target.dataset.k;if(k)setChop(k!=='off',k)};
+function nearText(){const n=st.zoom>=(NEAR[0]+NEAR[1])/2;if(n===wasNear)return;wasNear=n;$('nearhint').textContent=n?'':'Swell arrows and wind wave arrows show once you zoom in.';$('lblue').textContent=n||patch?'Wind waves':'Wind waves: zoom in'}
+/* Every element can be switched on or off. Wind waves are a blue patch with jagged arrows; swell arrows are the wavy chart symbol */
+const LAY={colour:true,arrows:false,chop:false,air:true,fs:true,fw:true,fa:true},LAYNAMES={colour:'swell colours',arrows:'swell arrows',chop:'wind waves',air:'wind'};
+function setLay(k,v){
+  LAY[k]=v;keepIt('layer-'+k,v?'on':'off');for(const b of $('r-lays').querySelectorAll('[data-k]'))b.setAttribute('aria-checked',LAY[b.dataset.k]);
+  swellStyle=LAY.arrows?'symbols':'off';chop=patch=LAY.chop;windStyle='symbols';if(k==='arrows')for(const c of riders){c.life=0;c.v=null}if(k==='chop')for(const c of caps){c.life=0;c.v=null}
+  $('lblue').hidden=!chop;$('lair').hidden=!LAY.air;$('legend').classList.toggle('plain',!LAY.colour);$('legend').hidden=!LAY.colour&&!chop&&!LAY.air;wasNear=null;
+  const on=Object.keys(LAYNAMES).filter(k=>LAY[k]).map(k=>LAYNAMES[k]);$('s-lays').textContent=on.length>2?on.length+' on the map':on.length?on.join(', ').replace(/^./,c=>c.toUpperCase()):'None on the map';
+  fit();layout();pump()}
+$('r-lays').onclick=e=>{const k=e.target.dataset?.k;if(k)setLay(k,!LAY[k])};
 function setLook(k){
   if(!THEMES[k])k='reef';look=k;RAMP=THEMES[k].ramp;
   ['--bg','--panel','--line','--soft','--ink','--strip'].forEach((v,i)=>document.documentElement.style.setProperty(v,THEMES[k].css[i]));
@@ -670,14 +683,16 @@ function unproject(x,y){const a=(x-W/2)/R,b=(midY()-y)/R,r=a*a+b*b;if(r>=1)retur
 const marks=$('marks');
 function addMarks(){for(const s of SPOTS){const b=s.el=document.createElement('button');b.className='spot';b.setAttribute('aria-label',s.name);b.innerHTML='<span></span>';b.firstChild.textContent=s.name;b.tabIndex=-1;b.style.visibility='hidden';marks.append(b)}
   ORDER=[...SPOTS].sort((a,b)=>!!b.top-!!a.top)}
+const flagsEl=document.createElement('div');flagsEl.id='flags';$('fan').after(flagsEl);
+let clear=null; /* the space the symbols at the chosen spot need */
 const pin={name:'',el:document.createElement('div')};pin.el.className='spot';pin.el.innerHTML='<span></span>';pin.el.hidden=true;marks.append(pin.el);
 function place(el,lat,lon,show){const p=project(lat,lon),v=show&&p.z>.12&&p.x>-20&&p.x<W+20;el.style.visibility=v?'visible':'hidden';if(v)el.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`}
 /* Show as many spots as fit: selected first, then famous ones, then the rest once zoomed in */
 let ORDER=[],sift=0;
 function declutter(){
-  const dots=[],tags=[],names=W>680||st.zoom>1.5;
+  const dots=[],tags=[],names=W>680||st.zoom>1.5,mine=clear&&project(st.spot.lat,st.spot.lon);
   for(const s of [st.spot,...ORDER]){if(s===pin||dots.includes(s))continue;
-    const p=project(s.lat,s.lon),me=s===st.spot;
+    const p=project(s.lat,s.lon),me=s===st.spot;if(!me&&mine&&Math.hypot(p.x-mine.x,p.y-mine.y)<clear.r+16){s.on=false;continue}
     s.on=p.z>.15&&p.x>-10&&p.x<W+10&&p.y>-10&&p.y<Hh-lift+10&&(me||s.top||st.zoom>=1.7)&&(me||!dots.some(d=>Math.hypot(d.px-p.x,d.py-p.y)<20))&&!busy.some(b=>p.x>b[0]&&p.x<b[2]&&p.y>b[1]&&p.y<b[3]);
     if(s.on){s.px=p.x;s.py=p.y;dots.push(s)}}
   for(const s of dots){const me=s===st.spot,b=[s.px+8,s.py-9,s.px+16+s.name.length*8,s.py+9],hit=a=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
@@ -979,16 +994,16 @@ function render(clock){
     gl.activeTexture(gl.TEXTURE5+i);gl.bindTexture(gl.TEXTURE_2D,gustTex[i]);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,GW,GH,gl.RED,gl.UNSIGNED_BYTE,h)});
   blow+=((tinted?1:0)-blow)*(calm?1:.2);gl.uniform1f(U.g.blow,blow<.01?0:blow);if(tinted)gl.uniform1f(U.g.when,st.t/GAP-k);
   const b=near2.box;gl.uniform1f(U.g.local,b?near2.tint:0);if(b){gl.uniform4f(U.g.box,b.l,b.t,b.w,b.h);gl.uniform1f(U.g.fineness,Math.log2(Math.max(1,SHARPN/b.h/(R*dpr*RAD))))}
-  gl.uniform1f(U.g.low,fade);tallNow+=((st.tall||-1)-tallNow)*(calm?1:.2);gl.uniform1f(U.g.tall,tallNow);gl.uniform1f(U.g.R,R*dpr);
+  gl.uniform1f(U.g.low,LAY.colour?fade:99);tallNow+=((st.tall||-1)-tallNow)*(calm?1:.2);gl.uniform1f(U.g.tall,tallNow);gl.uniform1f(U.g.R,R*dpr);
   gl.uniform2f(U.g.mid,cv.width/2,cv.height-midY()*dpr);gl.uniform2f(U.g.view,st.lon*RAD,st.lat*RAD);
   gl.drawArrays(gl.TRIANGLES,0,3);
-  nearText();if(near()<=0)return;const n=windRide(clock,ride(clock));if(!n)return;
+  nearText();const n=airRide(clock,near()>0?windRide(clock,ride(clock)):0);if(!n)return;
   gl.useProgram(U.c.p);gl.bindVertexArray(crestVAO);gl.bindBuffer(gl.ARRAY_BUFFER,crestBuf);gl.bufferData(gl.ARRAY_BUFFER,crests.subarray(0,n*8),gl.DYNAMIC_DRAW);
   gl.uniform2f(U.c.size,cv.width,cv.height);gl.uniform1f(U.c.dpr,dpr);const [d1,d2]=WAVE[look][patch?'patchDash':'streaksDash'];gl.uniform3fv(U.c.dash,d1);gl.uniform3fv(U.c.dash2,d2);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);gl.disable(gl.BLEND);gl.bindVertexArray(U.v);
 }
 /* Streaks are spread evenly: the screen is split into tiles and each tile keeps one alive */
-const MAXC=700,MAXF=1500,crests=new Float32Array((MAXC+MAXF)*8),riders=Array.from({length:MAXC},()=>({age:9,life:0}));let lastRide=0;
+const MAXC=700,MAXF=1500,MAXA=760,crests=new Float32Array((MAXC+MAXF+MAXA)*8),riders=Array.from({length:MAXC},()=>({age:9,life:0}));let lastRide=0;
 /* Where the longest waves are wind waves, there is no swell to point at */
 const swellHere=(lat,lon)=>{return windy(lat,lon,st.t)?null:sample(lat,lon,st.t)};
 function ride(clock){
@@ -1004,7 +1019,7 @@ function ride(clock){
     const v=c.v,sp=calm||still?0:dt*v.T*(carry+.6/(R*RAD));
     c.lat=Math.max(-79,Math.min(79,c.lat+v.y*sp));c.lon=wrap(c.lon+v.x*sp/Math.max(.2,Math.cos(c.lat*RAD)));
     if(st.low>4&&v.T<st.low||v.H<Math.max(.4,st.tall))continue;
-    const p=project(c.lat,c.lon);if(p.z<.2)continue;
+    const p=project(c.lat,c.lon);if(p.z<.2||clear&&Math.hypot(p.x-clear.x,p.y-clear.y)<clear.r)continue;
     const q=project(c.lat+v.y*.4,c.lon+v.x*.4/Math.max(.2,Math.cos(c.lat*RAD)));let dx=q.x-p.x,dy=p.y-q.y;const d=Math.hypot(dx,dy)||1,sq=Math.min(1,d/(.4*RAD*R));
     if(dry(c.lat,c.lon))continue;
     const al=Math.sin(Math.PI*Math.min(1,c.age/c.life))*(.45+.35*smooth(.5,4,v.H))*smooth(.2,.5,p.z)*show;
@@ -1035,7 +1050,85 @@ function windRide(clock,n){
   }
   return n;
 }
+/* Wind at a place in knots, heading east and north */
+function airAt(lat,lon,t){
+  const k=frameAt(t),f=t/GAP-k,A=airs[k],B=airs[k+1];if(!A||!B)return null;
+  const fx=wrap(lon)+180-.5,fy=80-lat-.5,x=Math.floor(fx),y=Math.floor(fy),a=fx-x,b=fy-y,n=AW*AH;let w=0,u=0,v=0;
+  for(let j=0;j<2;j++)for(let i=0;i<2;i++){const r=y+j;if(r<0||r>=AH)continue;const c=r*AW+(x+i+AW)%AW,m=(i?a:1-a)*(j?b:1-b);if(!A[c]||!B[c])continue;
+    w+=m;u+=m*(A[c]*(1-f)+B[c]*f-128);v+=m*(A[c+n]*(1-f)+B[c+n]*f-128)}
+  return w<.02?null:{x:u/w*.972,y:v/w*.972}; /* half metres a second to knots */
+}
+const around=(s,t)=>{const w=seaAt(s,t),a=wavesAt(s,t).map(v=>({key:'s'+v.n,kind:v.n<4?0:1,H:v.H,T:v.T,from:v.from}));if(w)a.push({key:'a',kind:2,kt:w.wind,from:w.from});return a};
+/* ---- Wind: pale streaks over the swell colours, faster, longer and brighter in stronger wind ---- */
+let pace=16,ease=1,lastAir=0;const puffs=Array.from({length:MAXA},()=>({age:9,life:0,x:0,y:0,sx:0,sy:0,tx:0,ty:0}));
+function airRide(clock,n){
+  const dt=Math.min(.05,clock-lastAir);lastAir=clock;if(!LAY.air)return n;
+  const count=Math.min(MAXA,Math.round(W*(Hh-lift)/520*ease)),turnRate=1-.0004**dt;
+  for(let i=0;i<count;i++){const c=puffs[i];c.age+=dt;
+    if(c.age>c.life){const first=!c.life,g=unproject(Math.random()*W,Math.random()*(Hh-lift)),v=g&&Math.abs(g.lat)<78&&!dry(g.lat,g.lon)&&airAt(g.lat,g.lon,st.t);c.life=1.8+Math.random()*1.8;c.age=first?Math.random()*c.life*.5:0;c.on=!!v;c.sx=c.sy=0;c.n=i;
+      if(!v){c.life=.15+Math.random()*.3;c.age=0;continue}c.lat=g.lat;c.lon=g.lon;c.x=c.gx=v.x;c.y=c.gy=v.y}
+    if(!c.on)continue;
+    /* New wind every third frame, eased in on every frame, so it bends smoothly */
+    if(++c.n%3===0){const v=airAt(c.lat,c.lon,st.t);if(v){c.gx=v.x;c.gy=v.y}if(c.n%6===0&&dry(c.lat,c.lon)){c.life=0;c.on=false;continue}}
+    c.x+=(c.gx-c.x)*turnRate;c.y+=(c.gy-c.y)*turnRate;
+    const kt=Math.hypot(c.x,c.y)||.01,ex=c.x/kt,ny=c.y/kt,speed=10+kt*3.1,go=calm?0:dt*speed/R/RAD,cs=Math.max(.2,Math.cos(c.lat*RAD));
+    c.lat+=ny*go;c.lon=wrap(c.lon+ex*go/cs);
+    const p=project(c.lat,c.lon);if(p.z<.15)continue;const q=project(c.lat+ny*.3,c.lon+ex*.3/cs);let dx=q.x-p.x,dy=p.y-q.y;const d=Math.hypot(dx,dy)||1,flat=Math.min(1,d/(.3*RAD*R)),L=(13+kt*1.35)*(.35+.65*flat);dx/=d;dy/=d;
+    /* The tail remembers the heading it had a streak's length ago */
+    if(!c.sx&&!c.sy){c.sx=dx;c.sy=dy}const m=Math.min(1,dt*speed/L);c.sx+=(dx-c.sx)*m;c.sy+=(dy-c.sy)*m;
+    const bend=Math.max(-.6,Math.min(.6,Math.atan2(c.sx*dy-c.sy*dx,c.sx*dx+c.sy*dy))),life=c.age/c.life;
+    crests.set([p.x,Hh-p.y,dx,dy,L,Math.min(1,life*5,(1-life)*3)*(.3+.65*smooth(4,24,kt))*smooth(.15,.45,p.z),6.5+bend*.8,smooth(5,30,kt)],n++*8);
+  }
+  return n;
+}
+/* ---- Symbols at the spot, from the official ones: a wavy arrow for swell, a solid arrow for wind waves, a barb for wind.
+   Each points in from where it comes from. Longer means bigger; waves further apart mean a longer period.
+   Wind sits in the inner ring and waves in the outer one, so they line up when they come from the same way ---- */
+let flagRun=0,flagTick=0,shown={};const EDGE='#0f3b43',INNER=22,OUTER=80;
+const lined=(p,col,w,o=1)=>`<g opacity="${o}"><path d="${p}" fill="none" stroke="${EDGE}" stroke-width="${w+2.6}" stroke-linejoin="round"/><path d="${p}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/></g>`;
+const tipOf=(col,r,k,o=1)=>`<path d="M0 ${-r}L${k} ${-r-k*1.5}H${-k}Z" fill="${col}" stroke="${EDGE}" stroke-width="1.5" stroke-linejoin="round" opacity="${o}"/>`;
+function waveFlag(L,T,col,lead){let p='';const w=lead?2.8:1.9,k=lead?7:5.5,a=OUTER+k*1.5-1,b=OUTER+L,wl=T*1.35+4,amp=lead?5:4;
+  for(let r=a;r<=b+.1;r+=1.5){const g=Math.min(1,(r-a)/10),f=Math.abs(Math.sin((r/wl+flagRun*.07)*Math.PI));p+=(p?'L':'M')+((2*Math.pow(f,.8)-1)*amp*g).toFixed(1)+' '+(-r).toFixed(1)}
+  return lined(p,col,w,lead?1:.85)+tipOf(col,OUTER,k,lead?1:.85)}
+function chopFlag(L,col){const n=Math.max(2,Math.round(L/7)),a=OUTER+9,s=(L-9)/n;let p=`M2 ${-a}`,q='';
+  for(let i=0;i<n;i++){const r=a+s*i;p+=`L5.5 ${-(r+s*.6)}L2 ${-(r+s)}`;q=`L-5.5 ${-(r+s*.6)}L-2 ${-r}`+q}
+  return`<path d="${p}L-2 ${-(OUTER+L)}${q}Z" fill="${col}" stroke="${EDGE}" stroke-width="1.5" stroke-linejoin="round"/>`+tipOf(col,OUTER,6.5)}
+function barbFlag(L,kt,south){let n=Math.round(kt/5)*5,r=INNER+L,i=0,p=`M0 ${-INNER}V${-r}`,tri='';const m=south?1:-1,f=()=>calm?0:Math.sin(flagRun*(.7+kt*.03)-i++)*.8;
+  if(n<5)return lined(p,'#fff',2.2);if(n===5)r-=7;
+  while(n>=50){tri+=`<path d="M0 ${-r}L${m*15} ${-r-2}L0 ${-r+9}Z" fill="#fff" stroke="${EDGE}" stroke-width="1.3"/>`;r-=12;n-=50}
+  while(n>=10){p+=`M0 ${-r}L${m*14} ${(-r-6+f()).toFixed(1)}`;r-=6.5;n-=10}if(n>=5)p+=`M0 ${-r}L${m*8} ${(-r-3.5+f()).toFixed(1)}`;
+  return lined(p,'#fff',2.2)+tri}
+function flags(dt){
+  const s=st.spot,hide=()=>{clear=null;flagsEl.style.visibility='hidden'};if(!s||s===pin||st.zoom<=1.6||!(LAY.fs||LAY.fw||LAY.fa))return hide();
+  const p=project(s.lat,s.lon);if(p.z<.3||p.x<-60||p.x>W+60||p.y>Hh-lift+60)return hide();
+  const size=.74+.26*smooth(1.7,3.2,st.zoom);clear={x:p.x,y:p.y,r:(LAY.fs||LAY.fw?135:75)*size};
+  flagsEl.style.visibility='visible';flagsEl.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+  if(!calm)flagRun+=dt;if(flagTick++%4)return;
+  const up2=project(s.lat+.3,s.lon),north=Math.atan2(up2.x-p.x,p.y-up2.y)/RAD,all=around(s,st.t),swells=all.filter(v=>v.kind===0&&v.H>=.3).sort((a,b)=>b.H-a.H);
+  const now=[...(LAY.fs?swells.filter(v=>v.H>=swells[0].H*.25):[]),...(LAY.fw?all.filter(v=>v.kind===1&&v.H>=.3):[]),...(LAY.fa?all.filter(v=>v.kind===2):[])];
+  if(shown.spot!==s)shown={spot:s};
+  /* Ease towards the new reading, so they swing and stretch instead of jumping */
+  const list=now.map(v=>{const o=shown[v.key]||{...v},k=calm?1:Math.min(1,dt*14);for(const f of ['H','T','kt'])if(v[f]!=null)o[f]=(o[f]??v[f])+(v[f]-(o[f]??v[f]))*k;o.from=(o.from+wrap(v.from-o.from)*k+360)%360;o.kind=v.kind;o.key=v.key;return shown[v.key]=o});
+  for(const k in shown)if(k!=='spot'&&!now.some(v=>v.key===k))delete shown[k];
+  const waves=list.filter(o=>o.kind<2);for(const o of list){o.L=o.kind===2?Math.min(50,24+o.kt*.75):Math.min(92,26+o.H*16);o.side=0}
+  /* Waves from almost the same way sit side by side: the angle stays true */
+  for(let i=1;i<waves.length;i++)for(let turn=0;turn<4;turn++){const hit=waves.slice(0,i).find(b=>Math.abs(wrap(waves[i].from-b.from))*RAD*OUTER+Math.abs(waves[i].side-b.side)<15);if(!hit)break;waves[i].side=hit.side+(wrap(waves[i].from-waves[0].from)<0?-15:15)}
+  const at2=(a,rr,side)=>{const q=(a+north)*RAD;return[210+(Math.sin(q)*rr+Math.cos(q)*side)*size,210+(-Math.cos(q)*rr+Math.sin(q)*side)*size]};
+  let out='',texts='';const used=[],big=list.filter(o=>o.kind===0),strong=big.filter(o=>o.H>=big[0].H*.5);
+  if(strong.length>1){const far=strong.reduce((a,b)=>Math.abs(wrap(b.from-strong[0].from))>Math.abs(wrap(a.from-strong[0].from))?b:a),turn=wrap(far.from-strong[0].from);
+    if(Math.abs(turn)>=16){const rr=OUTER+14,edge=9/rr/RAD*Math.sign(turn),a=at2(strong[0].from+edge,rr,0),b=at2(far.from-edge,rr,0),m=at2(strong[0].from+turn/2,rr+12,0);
+      out+=`<path d="M${a}A${rr*size} ${rr*size} 0 0 ${turn>0?1:0} ${b}" fill="none" stroke="#fff" stroke-width="1.8"/>`;if(Math.abs(turn)>=22){texts+=`<text x="${m[0].toFixed(1)}" y="${(m[1]+4).toFixed(1)}" font-size="13">${Math.round(Math.abs(turn))}°</text>`;used.push([m[0],m[1],26])}}}
+  for(const o of [...list].sort((a,b)=>b.kind-a.kind)){
+    const body=o.kind===0?waveFlag(o.L,o.T,`rgb(${colour(o.T).map(Math.round)})`,o===big[0]):o.kind===1?chopFlag(o.L,'var(--mark)'):barbFlag(o.L,o.kt,s.lat<0);
+    out+=`<g transform="translate(210 210) scale(${size.toFixed(3)}) rotate(${(o.from+north).toFixed(1)}) translate(${o.side} 0)">${body}</g>`}
+  for(const o of list){const t=o.kind===2?`${o.kt.toFixed(0)}kt`:`${o.H.toFixed(1)}m ${o.T.toFixed(0)}s`,wide=t.length*7.6;let q;
+    /* The wind's number sits beside its barb; the others at the far end */
+    if(o.kind===2){const sd=s.lat<0?-1:1,spots=[[INNER+o.L*.62,sd*(13+wide*.28)],[INNER+o.L+16,0],[INNER+o.L*.62,-sd*(24+wide*.28)]].map(v=>at2(o.from,...v));q=spots.find(v=>!(v[0]+wide/2>204&&v[0]-wide/2<310&&Math.abs(v[1]-210)<20))||spots[1]}else for(let k=0,rr=OUTER+o.L+15;k<9;k++,rr+=8){q=at2(o.from,rr,o.side);if(!used.some(u=>Math.abs(u[0]-q[0])<(u[2]+wide)/2&&Math.abs(u[1]-q[1])<17))break}
+    used.push([q[0],q[1],wide]);const x=Math.min(W-p.x+210-wide/2-4,Math.max(210-p.x+wide/2+4,q[0]));texts+=`<text x="${x.toFixed(1)}" y="${(q[1]+5).toFixed(1)}">${t}</text>`}
+  flagsEl.innerHTML=`<svg width="420" height="420" viewBox="0 0 420 420">${out}<g text-anchor="middle" fill="#fff" font-size="14" font-weight="600" stroke="${EDGE}" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">${texts}</g></svg>`;
+}
 function frame(ms){
+  if(last){const g=Math.min(100,ms-last);pace+=(g-pace)*.04;ease+=((pace>26?.4:pace>19?.7:1)-ease)*.01} /* a slower phone gets fewer streaks */
   const dt=Math.min(.05,(ms-last)/1000||0);last=ms;
   if(st.play){let n=st.t+dt*RATE();if(n>=FULL){n=nowH;slide(nowH-6)}if(n>win+SPAN*.6)slide(n-SPAN*.6);const k=frameAt(n);if(cur[k]&&cur[k+1])st.t=n;if(++tick%4===0)readout()}
   if(tick2++%20===0)pump();
@@ -1043,7 +1136,7 @@ function frame(ms){
   if(fly){const k=1-.0025**dt,a=wrap(fly.lon-st.lon),b=fly.lat-st.lat;turn(a*k,b*k);st.zoom+=(Math.max(st.zoom,1.8)-st.zoom)*k;if(Math.abs(a)+Math.abs(b)<.2)fly=null}
   edge(dt);const cover=wide.matches?0:deck.offsetHeight;if(cover!==sheetH){sheetH=cover;document.documentElement.style.setProperty('--sheet',cover+'px');layout()}
   lift+=(sheetH-lift)*(calm?1:1-.0008**dt);
-  render(ms/1000);moveMarks();requestAnimationFrame(frame);
+  render(ms/1000);moveMarks();flags(dt);requestAnimationFrame(frame);
 }
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false});
 cv.addEventListener('webglcontextrestored',()=>setup());
@@ -1051,7 +1144,7 @@ async function boot(){
   const keep=k=>{try{return localStorage.getItem(k)}catch{return null}};
   try{if(!gl)throw Error('no WebGL 2');setup()}catch(e){console.error(e);$('note').textContent='This browser cannot draw the globe. The forecast below still works.'}
   headH=100;setSize(0);peekH=214;sheetH=lift=wide.matches?0:deck.offsetHeight;document.documentElement.style.setProperty('--sheet',sheetH+'px');layout();
-  setLook(keep('look')||'reef');setLow(+(keep('minPeriod')||10));setTall(+(keep('minHeight')||0));setPatch(keep('bluepatch')==='on');setSwellStyle(keep('swellmark')||'symbols');setChop(keep('windwaves')==='on',keep('windmark'));setPlay(st.play);setSpeed(+(keep('speed')||1));
+  setLook(keep('look')||'reef');setLow(+(keep('minPeriod')||10));setTall(+(keep('minHeight')||0));for(const k in LAY)setLay(k,keep('layer-'+k)?keep('layer-'+k)==='on':LAY[k]);setPlay(st.play);setSpeed(+(keep('speed')||1));
   if(!window.DecompressionStream){$('note').textContent='Please update your phone or browser: this app needs iOS 16.4 or newer.';return}
   coast('50m').then(setCoast,e=>{console.error('coast',e);$('note').textContent='Coastlines did not load'});
   try{
