@@ -197,7 +197,7 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.02e
     <div class="row"><button data-r="about">About<span id="s-about"></span></button><div class="in" id="r-about" hidden>
       <p>Swell, wind waves and wind come from NOAA's GFS wave forecast, read at the nearest sea point to each spot. Open-ocean swell: you know your break. Forecasts more than a week ahead are an early outlook.</p>
       <p>Zoomed in, the white fan shows which way your spot is open to the sea. It is a straight-line guide: real swell also bends around headlands.</p>
-      <p><b>Version 6</b>, 31 December 2026.</p>
+      <p><b>Version 8</b>, 1 January 2027.</p>
       <p>Coastlines: Natural Earth. Not affiliated with NOAA. Not for safety decisions.</p>
       </div></div>
   </div></div>
@@ -431,7 +431,7 @@ function pump(){
   const want=st.spot===pin?FRAMES:Math.min(FRAMES,10); /* two and a half days ahead, to save mobile data */
   for(let i=0;i<want&&active<4;i++){const k=(k0+i)%FRAMES;if(!cur[k]&&!asked.has(k))fetchFrame(k,round);
     if(chop&&i<10&&active<4&&!gust[k]&&!gustAsked.has(k))fetchFrame(k,round,true);
-    if(LAY.air&&info.air&&i<10&&active<4&&!airs[k]&&!airAsked.has(k))fetchAir(k)}
+    if(LAY.air&&info.air&&st.zoom>AIRNEAR[0]&&i<10&&active<4&&!airs[k]&&!airAsked.has(k))fetchAir(k)}
 }
 /* The site moves to a new forecast folder a few times a day, so an app left open needs to notice */
 async function checkRun(broken){
@@ -522,18 +522,16 @@ const CREST=`#version 300 es
 precision highp float;
 layout(location=0) in vec4 a;layout(location=1) in vec4 b; /* x, y, heading x, heading y | length or gap in pixels, alpha, kind, strength */
 uniform vec2 size;uniform float dpr;out vec2 v;out vec2 q;out float w;out float gap;out vec2 kind;
-void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.,n=a.zw,m=vec2(-n.y,n.x);float wind=mod(b.z,2.),bend=(b.z-6.5)*1.25;
- if(b.z>5.5)q=vec2(mix(-b.x-1.,1.5,c.x*.5+.5),c.y*(2.6+abs(bend)*b.x*.5)+bend*b.x*.12);
- else if(b.z<1.5)q=vec2((c.x*.5-.5)*b.x,c.y*(wind>.5?2.5+1.7*b.w:2.2));
+void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.,n=a.zw,m=vec2(-n.y,n.x);float wind=mod(b.z,2.);
+ if(b.z<1.5)q=vec2((c.x*.5-.5)*b.x,c.y*(wind>.5?2.5+1.7*b.w:2.2));
  else if(b.z<3.5){float A=wind>.5?7.+2.*b.w:10.+b.x*1.15;q=vec2(mix(-2.*b.x-A*.45-5.,4.,c.x*.5+.5),c.y*(A+3.));}
  else q=vec2(mix(-b.x-6.,6.,c.x*.5+.5),c.y*13.);
- float s=b.z>5.5?1.:b.z>3.5?.42:1.; /* symbols are drawn small */
+ float s=b.z>3.5?.42:1.; /* symbols are drawn small */
  vec2 p=(a.xy+(n*q.x+m*q.y)*s)*dpr;kind=vec2(b.z,b.w);gap=b.x;v=c;w=b.y;gl_Position=vec4(p/size*2.-1.,0,1);}`;
 const CRESTF=`#version 300 es
 precision highp float;in vec2 v;in vec2 q;in float w;in float gap;in vec2 kind;uniform vec3 dash,dash2;out vec4 o;
 float seg(vec2 p,vec2 a,vec2 b){p-=a;b-=a;return length(p-b*clamp(dot(p,b)/dot(b,b),0.,1.));}
 void main(){
- if(kind.x>5.5){float t=clamp(-q.x/gap,0.,1.),d=abs(q.y-(kind.x-6.5)*1.25*t*t*gap*.5),r=(.5+.45*kind.y)*(1.-.45*t),a=w*smoothstep(r+.75,r-.25,d)*(1.-t)*(1.-t*.4)*smoothstep(1.2,-1.5,q.x);o=vec4(a);return;} /* wind */
  bool wind=mod(kind.x,2.)>.5;vec3 col=wind?mix(dash,dash2,kind.y):vec3(1.,.99,.96); /* white: swell. Otherwise: wind waves */
  if(kind.x<1.5){float x=v.x*.5+.5,a=w*x*x*smoothstep(1.,.93,x)*smoothstep(1.,.15,abs(v.y)/(.35+.65*x));o=vec4(col*a,a);return;}
  float line=0.,shade=0.;
@@ -547,13 +545,20 @@ void main(){
   d=min(d,min(seg(q,vec2(0),vec2(-7.,6.)),seg(q,vec2(0),vec2(-7.,-6.))));
   line=smoothstep(2.5,1.1,d);shade=.6*smoothstep(5.,1.8,d);}
  line*=w;shade*=w*(1.-line);o=vec4(col*line+vec3(.02,.1,.13)*shade,line+shade);}`;
-let landTex,box2Tex=[],land2Tex,field2Tex,fbo2,pair=[],gustTex=[],gustHeld=[null,null],held2=[null,null],fieldTex,ready=false,U={},fbo;const FW=1440,FH=720;let crestVAO,crestBuf;
+/* wind: a ribbon laid along the path each streak has travelled, soft at the edges and fading towards the tail */
+const AIRV=`#version 300 es
+precision highp float;layout(location=0) in vec4 a;uniform vec2 size;uniform float dpr;out vec2 v; /* x, y, side, strength */
+void main(){v=a.zw;gl_Position=vec4(a.xy*dpr/size*2.-1.,0,1);}`;
+const AIRF=`#version 300 es
+precision highp float;in vec2 v;out vec4 o;void main(){o=vec4(v.y*smoothstep(1.,.25,abs(v.x)));}`;
+let airVAO,airBuf;let landTex,box2Tex=[],land2Tex,field2Tex,fbo2,pair=[],gustTex=[],gustHeld=[null,null],held2=[null,null],fieldTex,ready=false,U={},fbo;const FW=1440,FH=720;let crestVAO,crestBuf;
 function prog(fs,vs=VS){const p=gl.createProgram();for(const [k,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(k);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)&&!gl.isContextLost())throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
   gl.linkProgram(p);return new Proxy({p},{get:(o,k)=>k in o?o[k]:o[k]=gl.getUniformLocation(p,k)})}
 function tex(unit,wx,filter,fill){const x=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,x);fill();
   const P=(a,b)=>gl.texParameteri(gl.TEXTURE_2D,a,b);P(gl.TEXTURE_WRAP_S,wx);P(gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);P(gl.TEXTURE_MAG_FILTER,gl.LINEAR);P(gl.TEXTURE_MIN_FILTER,filter);return x}
 function setup(){
   U.f=prog(FIELD);U.g=prog(GLOBE);U.c=prog(CRESTF,CREST);
+  U.w=prog(AIRF,AIRV);airVAO=gl.createVertexArray();gl.bindVertexArray(airVAO);airBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,airBuf);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);
   crestVAO=gl.createVertexArray();gl.bindVertexArray(crestVAO);crestBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,crestBuf);
   for(const i of [0,1]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,i*16);gl.vertexAttribDivisor(i,1)}
   U.v=gl.createVertexArray();gl.bindVertexArray(U.v);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
@@ -644,8 +649,10 @@ const WAVE={reef:{patch:[.12,.42,1],deep:[.02,.12,.66],patchDash:[[.42,.72,1],[.
  glow:{patch:[.72,1,.3],deep:[.3,.72,.02],patchDash:[[.82,1,.5],[.93,1,.7]],streaksDash:[[.84,1,.55],[.5,.95,.05]]}};
 const keepIt=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 /* Direction marks only come in close to a coast, so the whole-ocean view stays clean. 0 hidden, 1 fully shown */
-const NEAR=[3.1,4.1],near=()=>smooth(NEAR[0],NEAR[1],st.zoom);let wasNear=null;
-function nearText(){const n=st.zoom>=(NEAR[0]+NEAR[1])/2;if(n===wasNear)return;wasNear=n;$('nearhint').textContent=n?'':'Swell arrows and wind wave arrows show once you zoom in.';$('lblue').textContent=n||patch?'Wind waves':'Wind waves: zoom in'}
+const NEAR=[3.1,4.1],near=()=>smooth(NEAR[0],NEAR[1],st.zoom);let wasNear=null,wasAir=null;
+/* Wind joins in one step closer than the whole globe, so the first view stays about swell */
+const AIRNEAR=[1.9,2.4],airNear=()=>smooth(AIRNEAR[0],AIRNEAR[1],st.zoom);
+function nearText(){const w=airNear()>.5;if(w!==wasAir){wasAir=w;$('lair').textContent=w?'Wind':'Wind: zoom in';if(w)pump()}const n=st.zoom>=(NEAR[0]+NEAR[1])/2;if(n===wasNear)return;wasNear=n;$('nearhint').textContent=n?'':'Wind shows after one zoom in. Swell arrows and wind wave arrows show a little closer.';$('lblue').textContent=n||patch?'Wind waves':'Wind waves: zoom in'}
 /* Every element can be switched on or off. Wind waves are a blue patch with jagged arrows; swell arrows are the wavy chart symbol */
 const LAY={colour:true,arrows:false,chop:false,air:true,fs:true,fw:true,fa:true},LAYNAMES={colour:'swell colours',arrows:'swell arrows',chop:'wind waves',air:'wind'};
 function setLay(k,v){
@@ -671,7 +678,24 @@ const st={t:0,speed:1,lon:-28,lat:36,zoom:innerWidth<700?1.35:1,low:10,tall:0,pl
 let busy=[],W=1,Hh=1,R=1,dpr=1,drawn=-1,vx=calm?0:-.02,vy=0,held=false,touched=false,fade=0,blow=0,tallNow=-1,last=0;
 let sheetH=200,lift=200,peekH=200; /* sheetH: how much of the map the panel covers now. lift: the same, eased */
 const wide=matchMedia('(min-width:820px)');
-function layout(){const b=$('stage').getBoundingClientRect();W=b.width;Hh=b.height;dpr=Math.min(2,devicePixelRatio||1);const w=Math.round(W*dpr),h=Math.round(Hh*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+/* ---- Keeping it light: at most about 60 frames a second, 30 when paused and untouched, and a softer picture if a phone falls behind ---- */
+let sharp=1,stirred=0,slowFor=0,smoothPace=0,settled=false,before=0,beforeSharp=1,wokeAt=0;
+for(const e of ['pointerdown','pointermove','wheel','keydown','input','touchmove'])addEventListener(e,()=>stirred=performance.now(),{passive:true,capture:true});
+document.addEventListener('visibilitychange',()=>{wokeAt=performance.now();slowFor=0});
+const resting=ms=>!st.play&&!held&&!fly&&ms-stirred>1500&&Math.abs(vx)+Math.abs(vy)<.03;
+/* True when this frame can be skipped. Screens that refresh 120 times a second draw every other time */
+const skip=ms=>last&&ms-last<(resting(ms)?29:10);
+function easeOff(gap,ms){
+  if(ms-wokeAt<8000||gap>250){slowFor=0;return} /* loading or just back from another app: too early to judge */
+  if(!smoothPace)smoothPace=gap;smoothPace+=(Math.min(gap,100)-smoothPace)*.03;
+  if(settled)return;
+  slowFor=smoothPace>21?slowFor+gap:0;if(slowFor<3000)return;
+  slowFor=0;
+  /* If a softer picture didn't help, the picture wasn't the cause (battery saver, for one), so put it back and stop */
+  if(before&&smoothPace>before*.92){sharp=beforeSharp;settled=true;layout();return}
+  if(sharp<=.5){settled=true;return}
+  before=smoothPace;beforeSharp=sharp;sharp=Math.max(.5,sharp*.8);smoothPace=0;layout()}
+function layout(){const b=$('stage').getBoundingClientRect();W=b.width;Hh=b.height;dpr=Math.max(1,Math.min(2,devicePixelRatio||1)*sharp);const w=Math.round(W*dpr),h=Math.round(Hh*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
   busy=['note','legend','zoom','deck'].map(i=>{const r=$(i).getBoundingClientRect();return[r.left-6,r.top-6,r.right+6,r.bottom+6]})}
 const radius=()=>Math.min(W*.47,(Hh-(wide.matches?0:peekH))*.42)*st.zoom, midY=()=>(Hh-lift)*.55;
 function project(lat,lon){const p=lat*RAD,l=(lon-st.lon)*RAD,v=st.lat*RAD;
@@ -696,7 +720,7 @@ function declutter(){
     s.on=p.z>.15&&p.x>-10&&p.x<W+10&&p.y>-10&&p.y<Hh-lift+10&&(me||s.top||st.zoom>=1.7)&&(me||!dots.some(d=>Math.hypot(d.px-p.x,d.py-p.y)<20))&&!busy.some(b=>p.x>b[0]&&p.x<b[2]&&p.y>b[1]&&p.y<b[3]);
     if(s.on){s.px=p.x;s.py=p.y;dots.push(s)}}
   for(const s of dots){const me=s===st.spot,b=[s.px+8,s.py-9,s.px+16+s.name.length*8,s.py+9],hit=a=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
-    s.tag=me||names&&!tags.some(hit)&&!busy.some(hit)&&!dots.some(d=>d!==s&&hit([d.px-7,d.py-7,d.px+7,d.py+7]));
+    s.tag=me||names&&!(mine&&Math.hypot(mine.x-Math.max(b[0],Math.min(b[2],mine.x)),mine.y-Math.max(b[1],Math.min(b[3],mine.y)))<clear.r+12)&&!tags.some(hit)&&!busy.some(hit)&&!dots.some(d=>d!==s&&hit([d.px-7,d.py-7,d.px+7,d.py+7]));
     if(s.tag)tags.push(b);s.el.classList.toggle('tag',s.tag)}
 }
 function moveMarks(){
@@ -818,7 +842,7 @@ function readout(){
   $('sea').innerHTML=wind?`<div class="big">${arrow(wind.from)}<span>${wind.H.toFixed(1)}m</span>${sec(wind.T,windRGB())}</div>`:`<div class="big"><em>${spot?'None':'–'}</em></div>`;
   $('nowlab').textContent=x?'Swell, '+way(x.from):'Swell';$('sealab').textContent=wind?'Wind waves, '+way(wind.from):'Wind waves';
   const two=$('bal').children;$('bal').className=share===null?'flat':'';two[0].hidden=share===0;two[0].style.width=(share??.5)*100+'%';two[0].style.background=x&&share!==null?`rgb(${colour(x.T)})`:'';
-  const m=combine(st.t);$('most').textContent=!spot?MAPS[layer]+(layer==='long'?' waves here':' here'):!m?'Nearly flat':`Sets ~${m.times.toFixed(1)}x · `+(!m.n?'wind waves only':m.n===1?(m.chop?'1 swell + wind waves':'1 swell'):`${m.n} swells${m.shape?', '+m.shape:''}`);
+  const m=combine(st.t);$('most').textContent=!spot?MAPS[layer]+(layer==='long'?' waves here':' here'):!m?'Nearly flat':`Sets ~${m.times.toFixed(1)}x · `+(!m.n?'wind waves only':m.n===1?(m.chop?'1 swell + wind waves':'1 swell'):`${m.n} swells${m.shape?`, ${m.shape} ${m.turn}°`:''}`);
   const c=rate(st.spot,st.t);$('word').hidden=!c;$('word').textContent=$('word').dataset.w=c?.word||'';deck.style.setProperty('--c',c?Math.round(curveAt(c.score,[[.39,0],[.4,9],[.69,20],[.7,38],[1,58]]))+'%':'0%');
   const blowing=sea&&sea.wind>2,on=blowing?shore(st.spot,sea.from):'';
   $('blow').innerHTML=!spot?'Shows at surf spots':blowing?`${arrow(sea.from)}${sea.wind}kt ${on||'from '+way(sea.from)}${driving(sea,m?.chop)?', feeds wind waves':''}`:sea?'Hardly any':'';
@@ -997,13 +1021,13 @@ function render(clock){
   gl.uniform1f(U.g.low,LAY.colour?fade:99);tallNow+=((st.tall||-1)-tallNow)*(calm?1:.2);gl.uniform1f(U.g.tall,tallNow);gl.uniform1f(U.g.R,R*dpr);
   gl.uniform2f(U.g.mid,cv.width/2,cv.height-midY()*dpr);gl.uniform2f(U.g.view,st.lon*RAD,st.lat*RAD);
   gl.drawArrays(gl.TRIANGLES,0,3);
-  nearText();const n=airRide(clock,near()>0?windRide(clock,ride(clock)):0);if(!n)return;
+  nearText();airRide(clock);const n=near()>0?windRide(clock,ride(clock)):0;if(!n)return;
   gl.useProgram(U.c.p);gl.bindVertexArray(crestVAO);gl.bindBuffer(gl.ARRAY_BUFFER,crestBuf);gl.bufferData(gl.ARRAY_BUFFER,crests.subarray(0,n*8),gl.DYNAMIC_DRAW);
   gl.uniform2f(U.c.size,cv.width,cv.height);gl.uniform1f(U.c.dpr,dpr);const [d1,d2]=WAVE[look][patch?'patchDash':'streaksDash'];gl.uniform3fv(U.c.dash,d1);gl.uniform3fv(U.c.dash2,d2);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);gl.disable(gl.BLEND);gl.bindVertexArray(U.v);
 }
 /* Streaks are spread evenly: the screen is split into tiles and each tile keeps one alive */
-const MAXC=700,MAXF=1500,MAXA=760,crests=new Float32Array((MAXC+MAXF+MAXA)*8),riders=Array.from({length:MAXC},()=>({age:9,life:0}));let lastRide=0;
+const MAXC=700,MAXF=1500,MAXA=760,crests=new Float32Array((MAXC+MAXF)*8),riders=Array.from({length:MAXC},()=>({age:9,life:0}));let lastRide=0;
 /* Where the longest waves are wind waves, there is no swell to point at */
 const swellHere=(lat,lon)=>{return windy(lat,lon,st.t)?null:sample(lat,lon,st.t)};
 function ride(clock){
@@ -1060,36 +1084,59 @@ function airAt(lat,lon,t){
 }
 const around=(s,t)=>{const w=seaAt(s,t),a=wavesAt(s,t).map(v=>({key:'s'+v.n,kind:v.n<4?0:1,H:v.H,T:v.T,from:v.from}));if(w)a.push({key:'a',kind:2,kt:w.wind,from:w.from});return a};
 /* ---- Wind: pale streaks over the swell colours, faster, longer and brighter in stronger wind ---- */
-let pace=16,ease=1,lastAir=0;const puffs=Array.from({length:MAXA},()=>({age:9,life:0,x:0,y:0,sx:0,sy:0,tx:0,ty:0}));
-function airRide(clock,n){
-  const dt=Math.min(.05,clock-lastAir);lastAir=clock;if(!LAY.air)return n;
-  const count=Math.min(MAXA,Math.round(W*(Hh-lift)/520*ease)),turnRate=1-.0004**dt;
+/* Each streak keeps the last places it has been, fixed to the globe, and its tail is drawn through them. So a tail lies on the
+   path the wind took, and never swings */
+const TRAIL=22;let pace=16,ease=1,lastAir=0,airTime=0;
+const puffs=Array.from({length:MAXA},()=>({age:9,life:0,x:0,y:0,n:0,at:0,path:new Float64Array(TRAIL*4)})),ribbons=new Float32Array(MAXA*(TRAIL+2)*2*4),px=new Float64Array(TRAIL+1),py=new Float64Array(TRAIL+1),pa=new Float64Array(TRAIL+1);
+/* A place as a point on a ball: cheap to turn into a place on the screen */
+function keepPlace(c,when){const o=(c.n%TRAIL)*4,a=c.lat*RAD,b=c.lon*RAD,k=Math.cos(a);c.path[o]=k*Math.cos(b);c.path[o+1]=k*Math.sin(b);c.path[o+2]=Math.sin(a);c.path[o+3]=when;c.n++}
+function blowOn(c,px){const kt=Math.hypot(c.x,c.y)||.01,go=px/R/RAD;c.lat+=c.y/kt*go;c.lon=wrap(c.lon+c.x/kt*go/Math.max(.2,Math.cos(c.lat*RAD)))}
+/* Light wind leaves a short tail and strong wind a long one, more than in proportion, so the difference shows at a glance */
+const tailFor=(c,reach)=>reach*(.36+1.12*smooth(5,34,Math.hypot(c.x,c.y)));
+function airRide(now){
+  const dt=Math.min(.05,now-lastAir),show=airNear(),clock=airTime+=dt;lastAir=now;if(!LAY.air||show<=0)return;
+  /* Further out the wind crosses the screen more slowly, as it would from higher up */
+  const pacing=Math.max(.6,Math.min(1.6,(st.zoom/4)**.6)),reach=3.2/Math.sqrt(pacing),count=Math.min(MAXA,Math.round(W*(Hh-lift)/578*ease)),turnRate=1-.00002**dt;
+  const a=st.lon*RAD,b=st.lat*RAD,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),midX=W/2,mid=Hh-midY();let n=0;
+  const put=(x,y,side,w)=>{ribbons[n++]=x;ribbons[n++]=y;ribbons[n++]=side;ribbons[n++]=w};
   for(let i=0;i<count;i++){const c=puffs[i];c.age+=dt;
-    if(c.age>c.life){const first=!c.life,g=unproject(Math.random()*W,Math.random()*(Hh-lift)),v=g&&Math.abs(g.lat)<78&&!dry(g.lat,g.lon)&&airAt(g.lat,g.lon,st.t);c.life=1.8+Math.random()*1.8;c.age=first?Math.random()*c.life*.5:0;c.on=!!v;c.sx=c.sy=0;c.n=i;
-      if(!v){c.life=.15+Math.random()*.3;c.age=0;continue}c.lat=g.lat;c.lon=g.lon;c.x=c.gx=v.x;c.y=c.gy=v.y}
-    if(!c.on)continue;
-    /* New wind every third frame, eased in on every frame, so it bends smoothly */
-    if(++c.n%3===0){const v=airAt(c.lat,c.lon,st.t);if(v){c.gx=v.x;c.gy=v.y}if(c.n%6===0&&dry(c.lat,c.lon)){c.life=0;c.on=false;continue}}
-    c.x+=(c.gx-c.x)*turnRate;c.y+=(c.gy-c.y)*turnRate;
-    const kt=Math.hypot(c.x,c.y)||.01,ex=c.x/kt,ny=c.y/kt,speed=10+kt*3.1,go=calm?0:dt*speed/R/RAD,cs=Math.max(.2,Math.cos(c.lat*RAD));
-    c.lat+=ny*go;c.lon=wrap(c.lon+ex*go/cs);
-    const p=project(c.lat,c.lon);if(p.z<.15)continue;const q=project(c.lat+ny*.3,c.lon+ex*.3/cs);let dx=q.x-p.x,dy=p.y-q.y;const d=Math.hypot(dx,dy)||1,flat=Math.min(1,d/(.3*RAD*R)),L=(13+kt*1.35)*(.35+.65*flat);dx/=d;dy/=d;
-    /* The tail remembers the heading it had a streak's length ago */
-    if(!c.sx&&!c.sy){c.sx=dx;c.sy=dy}const m=Math.min(1,dt*speed/L);c.sx+=(dx-c.sx)*m;c.sy+=(dy-c.sy)*m;
-    const bend=Math.max(-.6,Math.min(.6,Math.atan2(c.sx*dy-c.sy*dx,c.sx*dx+c.sy*dy))),life=c.age/c.life;
-    crests.set([p.x,Hh-p.y,dx,dy,L,Math.min(1,life*5,(1-life)*3)*(.3+.65*smooth(4,24,kt))*smooth(.15,.45,p.z),6.5+bend*.8,smooth(5,30,kt)],n++*8);
+    if(c.age>c.life){const pickAir=()=>{g=unproject(Math.random()*W,Math.random()*(Hh-lift));return g&&Math.abs(g.lat)<78&&!dry(g.lat,g.lon)&&airAt(g.lat,g.lon,st.t)};let g,v=null;const first=!c.life;
+      /* Streaks gather where the wind is strong: a calm place is usually passed over for another try */
+      for(let k=0;k<4&&!v;k++){v=pickAir();if(v&&Math.random()>.12+.88*smooth(8,27,Math.hypot(v.x,v.y)))v=null}c.life=v?5.5+Math.random()*3.5:.15+Math.random()*.3;c.age=first&&v?Math.random()*c.life*.5:0;c.on=!!v;c.n=0;c.tick=i;c.still=false;
+      if(!v)continue;c.lat=g.lat;c.lon=g.lon;c.x=c.gx=v.x;c.y=c.gy=v.y;keepPlace(c,clock);
+      const every=tailFor(c,reach)/(TRAIL-2);if(calm)for(let k=1;k<TRAIL-1;k++){const v=airAt(c.lat,c.lon,st.t);if(v){c.x=v.x;c.y=v.y}blowOn(c,(4.2+Math.hypot(c.x,c.y)*1.3)*pacing*every);keepPlace(c,0)}}
+    if(!c.on)continue;const kt=Math.hypot(c.x,c.y)||.01,tail=tailFor(c,reach),every=tail/(TRAIL-2);
+    if(!calm&&!c.still){
+      if(++c.tick%3===0){const v=airAt(c.lat,c.lon,st.t);if(v){c.gx=v.x;c.gy=v.y}if(dry(c.lat,c.lon)){c.still=true;c.life=Math.min(c.life,c.age+1.2)}} /* at the coast it stops and fades */
+      c.x+=(c.gx-c.x)*turnRate;c.y+=(c.gy-c.y)*turnRate;blowOn(c,(4.2+kt*1.3)*pacing*dt);
+      if(clock-c.at>every||c.n<2){c.at=clock;keepPlace(c,clock)}}
+    const life=c.age/c.life,bright=Math.min(1,life*5,(1-life)*3)*(.35+.65*smooth(4,24,kt))*.35*show,wide=.95+.75*smooth(5,30,kt);
+    /* From the head back along the path */
+    const from=Math.min(c.n,TRAIL);let m=0;
+    for(let k=-1;k<from;k++){let X,Y,Z,w;
+      if(k<0){const p=c.lat*RAD,l=c.lon*RAD,q=Math.cos(p);X=q*Math.cos(l);Y=q*Math.sin(l);Z=Math.sin(p);w=1}
+      else{const o=((c.n-1-k)%TRAIL)*4;X=c.path[o];Y=c.path[o+1];Z=c.path[o+2];w=calm?1-(k+1)/from:1-(clock-c.path[o+3])/tail}
+      const east=Y*ca-X*sa,out=X*ca+Y*sa,z=Z*sb+out*cb;if(z<.1)break;
+      const x=midX+R*east,y=mid+R*(Z*cb-out*sb);if(m&&Math.hypot(x-px[m-1],y-py[m-1])<.4){if(w>0)continue;break}
+      px[m]=x;py[m]=y;pa[m++]=Math.max(0,w)**.85*bright*smooth(.1,.4,z);if(w<=0)break}
+    if(m<2)continue;
+    for(let k=0;k<m;k++){const p=Math.max(0,k-1),q=Math.min(m-1,k+1);let dx=px[p]-px[q],dy=py[p]-py[q];const d=Math.hypot(dx,dy)||1,e=wide*(1-.45*k/m)+.5;dx*=e/d;dy*=e/d;
+      if(!k)put(px[0]-dy,py[0]+dx,-1,pa[0]); /* repeated corners join one ribbon to the next without showing */
+      put(px[k]-dy,py[k]+dx,-1,pa[k]);put(px[k]+dy,py[k]-dx,1,pa[k]);if(k===m-1)put(px[k]+dy,py[k]-dx,1,pa[k])}
   }
-  return n;
+  if(!n)return;
+  gl.useProgram(U.w.p);gl.bindVertexArray(airVAO);gl.bindBuffer(gl.ARRAY_BUFFER,airBuf);gl.bufferData(gl.ARRAY_BUFFER,ribbons.subarray(0,n),gl.DYNAMIC_DRAW);gl.uniform2f(U.w.size,cv.width,cv.height);gl.uniform1f(U.w.dpr,dpr);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.TRIANGLE_STRIP,0,n/4);gl.disable(gl.BLEND);gl.bindVertexArray(U.v);
 }
 /* ---- Symbols at the spot, from the official ones: a wavy arrow for swell, a solid arrow for wind waves, a barb for wind.
    Each points in from where it comes from. Longer means bigger; waves further apart mean a longer period.
    Wind sits in the inner ring and waves in the outer one, so they line up when they come from the same way ---- */
-let flagRun=0,flagTick=0,shown={};const EDGE='#0f3b43',INNER=22,OUTER=80;
-const lined=(p,col,w,o=1)=>`<g opacity="${o}"><path d="${p}" fill="none" stroke="${EDGE}" stroke-width="${w+2.6}" stroke-linejoin="round"/><path d="${p}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/></g>`;
+let flagRun=0,flagTick=0,shown=[],shownAt=null,flagId=0,gapAt={};const EDGE='#0f3b43',INNER=22,OUTER=86;
+const lined=(p,col,w,o=1,e=2.6)=>`<g opacity="${o}"><path d="${p}" fill="none" stroke="${EDGE}" stroke-width="${w+e}" stroke-linejoin="round"/><path d="${p}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/></g>`;
 const tipOf=(col,r,k,o=1)=>`<path d="M0 ${-r}L${k} ${-r-k*1.5}H${-k}Z" fill="${col}" stroke="${EDGE}" stroke-width="1.5" stroke-linejoin="round" opacity="${o}"/>`;
-function waveFlag(L,T,col,lead){let p='';const w=lead?2.8:1.9,k=lead?7:5.5,a=OUTER+k*1.5-1,b=OUTER+L,wl=T*1.35+4,amp=lead?5:4;
-  for(let r=a;r<=b+.1;r+=1.5){const g=Math.min(1,(r-a)/10),f=Math.abs(Math.sin((r/wl+flagRun*.07)*Math.PI));p+=(p?'L':'M')+((2*Math.pow(f,.8)-1)*amp*g).toFixed(1)+' '+(-r).toFixed(1)}
-  return lined(p,col,w,lead?1:.85)+tipOf(col,OUTER,k,lead?1:.85)}
+function waveFlag(L,T,col,lead){let p='';const w=1.3+.5*lead,k=4.5+lead,a=OUTER+k*1.5-1,b=OUTER+L,wl=T*1.35+4,amp=3.5+lead;
+  for(let r=a;r<=b+.1;r+=2){const g=Math.min(1,(r-a)/10),f=Math.abs(Math.sin(((r-a)/wl+flagRun*.0525)*Math.PI));p+=(p?'L':'M')+((2*Math.pow(f,.8)-1)*amp*g).toFixed(1)+' '+(-r).toFixed(1)}
+  return lined(p,col,w,1,2)+tipOf(col,OUTER,k)}
 function chopFlag(L,col){const n=Math.max(2,Math.round(L/7)),a=OUTER+9,s=(L-9)/n;let p=`M2 ${-a}`,q='';
   for(let i=0;i<n;i++){const r=a+s*i;p+=`L5.5 ${-(r+s*.6)}L2 ${-(r+s)}`;q=`L-5.5 ${-(r+s*.6)}L-2 ${-r}`+q}
   return`<path d="${p}L-2 ${-(OUTER+L)}${q}Z" fill="${col}" stroke="${EDGE}" stroke-width="1.5" stroke-linejoin="round"/>`+tipOf(col,OUTER,6.5)}
@@ -1098,37 +1145,73 @@ function barbFlag(L,kt,south){let n=Math.round(kt/5)*5,r=INNER+L,i=0,p=`M0 ${-IN
   while(n>=50){tri+=`<path d="M0 ${-r}L${m*15} ${-r-2}L0 ${-r+9}Z" fill="#fff" stroke="${EDGE}" stroke-width="1.3"/>`;r-=12;n-=50}
   while(n>=10){p+=`M0 ${-r}L${m*14} ${(-r-6+f()).toFixed(1)}`;r-=6.5;n-=10}if(n>=5)p+=`M0 ${-r}L${m*8} ${(-r-3.5+f()).toFixed(1)}`;
   return lined(p,'#fff',2.2)+tri}
+/* The symbols stay on the page and only what changed is updated, which is lighter than drawing them afresh */
+flagsEl.innerHTML=`<svg width="420" height="420" viewBox="0 0 420 420"><g></g><g text-anchor="middle" fill="#fff" font-size="10.2" font-weight="600" stroke="${EDGE}" stroke-width="2.7" stroke-linejoin="round" paint-order="stroke"></g></svg>`;
+const [flagArt,flagText]=flagsEl.firstChild.children,flagNodes=new Map();let flagPass=0;
+function putFlag(key,tag,parent,attrs,inner){
+  let n=flagNodes.get(key);if(!n){n={el:document.createElementNS('http://www.w3.org/2000/svg',tag),was:{}};parent.append(n.el);flagNodes.set(key,n)}n.pass=flagPass;
+  for(const a in attrs)if(n.was[a]!==attrs[a])n.el.setAttribute(a,n.was[a]=attrs[a]);
+  if(n.inner!==inner){n.inner=inner;if(tag==='text')n.el.textContent=inner;else n.el.innerHTML=inner}
+}
 function flags(dt){
-  const s=st.spot,hide=()=>{clear=null;flagsEl.style.visibility='hidden'};if(!s||s===pin||st.zoom<=1.6||!(LAY.fs||LAY.fw||LAY.fa))return hide();
+  const s=st.spot,hide=()=>{clear=null;shownAt=null;flagsEl.style.visibility='hidden'};if(!s||s===pin||st.zoom<=1.6||!(LAY.fs||LAY.fw||LAY.fa))return hide();
   const p=project(s.lat,s.lon);if(p.z<.3||p.x<-60||p.x>W+60||p.y>Hh-lift+60)return hide();
   const size=.74+.26*smooth(1.7,3.2,st.zoom);clear={x:p.x,y:p.y,r:(LAY.fs||LAY.fw?135:75)*size};
   flagsEl.style.visibility='visible';flagsEl.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
-  if(!calm)flagRun+=dt;if(flagTick++%4)return;
-  const up2=project(s.lat+.3,s.lon),north=Math.atan2(up2.x-p.x,p.y-up2.y)/RAD,all=around(s,st.t),swells=all.filter(v=>v.kind===0&&v.H>=.3).sort((a,b)=>b.H-a.H);
-  const now=[...(LAY.fs?swells.filter(v=>v.H>=swells[0].H*.25):[]),...(LAY.fw?all.filter(v=>v.kind===1&&v.H>=.3):[]),...(LAY.fa?all.filter(v=>v.kind===2):[])];
-  if(shown.spot!==s)shown={spot:s};
-  /* Ease towards the new reading, so they swing and stretch instead of jumping */
-  const list=now.map(v=>{const o=shown[v.key]||{...v},k=calm?1:Math.min(1,dt*14);for(const f of ['H','T','kt'])if(v[f]!=null)o[f]=(o[f]??v[f])+(v[f]-(o[f]??v[f]))*k;o.from=(o.from+wrap(v.from-o.from)*k+360)%360;o.kind=v.kind;o.key=v.key;return shown[v.key]=o});
-  for(const k in shown)if(k!=='spot'&&!now.some(v=>v.key===k))delete shown[k];
-  const waves=list.filter(o=>o.kind<2);for(const o of list){o.L=o.kind===2?Math.min(50,24+o.kt*.75):Math.min(92,26+o.H*16);o.side=0}
-  /* Waves from almost the same way sit side by side: the angle stays true */
-  for(let i=1;i<waves.length;i++)for(let turn=0;turn<4;turn++){const hit=waves.slice(0,i).find(b=>Math.abs(wrap(waves[i].from-b.from))*RAD*OUTER+Math.abs(waves[i].side-b.side)<15);if(!hit)break;waves[i].side=hit.side+(wrap(waves[i].from-waves[0].from)<0?-15:15)}
+  if(!calm)flagRun+=dt;
+  if(shownAt!==s){shownAt=s;shown=[];gapAt={};flagTick=0}
+  /* A new reading every few frames. Every frame then glides towards it, so nothing steps or jumps */
+  if(flagTick++%4===0){
+    const all=around(s,st.t),swells=all.filter(v=>v.kind===0&&v.H>=.3).sort((a,b)=>b.H-a.H);
+    const now=[...(LAY.fs?swells.filter(v=>v.H>=swells[0].H*.25):[]),...(LAY.fw?all.filter(v=>v.kind===1&&v.H>=.3):[]),...(LAY.fa?all.filter(v=>v.kind===2):[])];
+    /* NOAA can swap which swell it calls 1, 2 or 3. Each arrow follows the swell most like it, not the number */
+    const pairs=[];for(const v of now)for(const o of shown)if(o.kind===v.kind){const c=v.kind?0:Math.abs(wrap(v.from-o.aim.from))/35+Math.abs(v.T-o.aim.T)/2.5+Math.abs(v.H-o.aim.H)/3;if(c<1.6)pairs.push([c,v,o])}
+    const met=new Set();for(const [,v,o] of pairs.sort((a,b)=>a[0]-b[0]))if(!met.has(v)&&!met.has(o)){met.add(v);met.add(o);o.aim=v}
+    for(const o of shown)o.on=met.has(o);
+    for(const v of now)if(!met.has(v))shown.push({kind:v.kind,key:'f'+ ++flagId,H:v.H,T:v.T,kt:v.kt,from:v.from,aim:v,on:true,a:0,lead:0});
+    const first=shown.filter(o=>o.on&&!o.kind).sort((a,b)=>b.aim.H*(b.first?1.12:1)-a.aim.H*(a.first?1.12:1))[0];for(const o of shown)o.first=o===first;
+  }
+  const k=calm?1:1-Math.exp(-dt*4),north=(up2=>Math.atan2(up2.x-p.x,p.y-up2.y)/RAD)(project(s.lat+.3,s.lon));
+  /* Like a soft spring: it gathers speed and settles, with no sudden start */
+  const glide=(o,f,to)=>{if(calm){o[f]=to;return}const v=o.v??={};v[f]=(v[f]||0)+(25*(to-o[f])-10*(v[f]||0))*dt;o[f]+=v[f]*dt};
+  for(const o of shown){for(const f of ['H','T','kt'])if(o.aim[f]!=null)glide(o,f,o.aim[f]);glide(o,'from',o.from+wrap(o.aim.from-o.from));o.from=(o.from+360)%360;o.a+=((o.on?1:0)-o.a)*k;o.lead+=((o.first?1:0)-o.lead)*k;
+    o.L=o.kind===2?Math.min(50,24+o.kt*.75):Math.min(86,26+o.H*15)}
+  shown=shown.filter(o=>o.on||o.a>.03);
+  const list=shown.filter(o=>o.on),waves=list.filter(o=>o.kind<2).sort((a,b)=>a.kind-b.kind||(b.first||0)-(a.first||0)||a.key.slice(1)-b.key.slice(1));if(waves[0])waves[0].slot=0;
+  /* Waves from almost the same way sit side by side, with room for their numbers: the angle stays true */
+  for(let i=1;i<waves.length;i++){const w=waves[i],d=wrap(w.from-waves[0].from)<0?-1:1,free=x=>!waves.slice(0,i).some(b=>Math.abs(wrap(w.from-b.from)*RAD*OUTER+x-b.slot)<(x===w.slot?20:24));if(w.slot==null||!free(w.slot)||w.slot&&free(0))w.slot=[0,d,-d,2*d,-2*d,3*d].map(n=>n*25).find(free)??75*d}
+  for(const o of shown){o.slot??=0;if(o.side==null)o.side=o.slot;else glide(o,'side',o.slot)}
   const at2=(a,rr,side)=>{const q=(a+north)*RAD;return[210+(Math.sin(q)*rr+Math.cos(q)*side)*size,210+(-Math.cos(q)*rr+Math.sin(q)*side)*size]};
-  let out='',texts='';const used=[],big=list.filter(o=>o.kind===0),strong=big.filter(o=>o.H>=big[0].H*.5);
-  if(strong.length>1){const far=strong.reduce((a,b)=>Math.abs(wrap(b.from-strong[0].from))>Math.abs(wrap(a.from-strong[0].from))?b:a),turn=wrap(far.from-strong[0].from);
-    if(Math.abs(turn)>=16){const rr=OUTER+14,edge=9/rr/RAD*Math.sign(turn),a=at2(strong[0].from+edge,rr,0),b=at2(far.from-edge,rr,0),m=at2(strong[0].from+turn/2,rr+12,0);
-      out+=`<path d="M${a}A${rr*size} ${rr*size} 0 0 ${turn>0?1:0} ${b}" fill="none" stroke="#fff" stroke-width="1.8"/>`;if(Math.abs(turn)>=22){texts+=`<text x="${m[0].toFixed(1)}" y="${(m[1]+4).toFixed(1)}" font-size="13">${Math.round(Math.abs(turn))}°</text>`;used.push([m[0],m[1],26])}}}
-  for(const o of [...list].sort((a,b)=>b.kind-a.kind)){
-    const body=o.kind===0?waveFlag(o.L,o.T,`rgb(${colour(o.T).map(Math.round)})`,o===big[0]):o.kind===1?chopFlag(o.L,'var(--mark)'):barbFlag(o.L,o.kt,s.lat<0);
-    out+=`<g transform="translate(210 210) scale(${size.toFixed(3)}) rotate(${(o.from+north).toFixed(1)}) translate(${o.side} 0)">${body}</g>`}
-  for(const o of list){const t=o.kind===2?`${o.kt.toFixed(0)}kt`:`${o.H.toFixed(1)}m ${o.T.toFixed(0)}s`,wide=t.length*7.6;let q;
-    /* The wind's number sits beside its barb; the others at the far end */
-    if(o.kind===2){const sd=s.lat<0?-1:1,spots=[[INNER+o.L*.62,sd*(13+wide*.28)],[INNER+o.L+16,0],[INNER+o.L*.62,-sd*(24+wide*.28)]].map(v=>at2(o.from,...v));q=spots.find(v=>!(v[0]+wide/2>204&&v[0]-wide/2<310&&Math.abs(v[1]-210)<20))||spots[1]}else for(let k=0,rr=OUTER+o.L+15;k<9;k++,rr+=8){q=at2(o.from,rr,o.side);if(!used.some(u=>Math.abs(u[0]-q[0])<(u[2]+wide)/2&&Math.abs(u[1]-q[1])<17))break}
-    used.push([q[0],q[1],wide]);const x=Math.min(W-p.x+210-wide/2-4,Math.max(210-p.x+wide/2+4,q[0]));texts+=`<text x="${x.toFixed(1)}" y="${(q[1]+5).toFixed(1)}">${t}</text>`}
-  flagsEl.innerHTML=`<svg width="420" height="420" viewBox="0 0 420 420">${out}<g text-anchor="middle" fill="#fff" font-size="14" font-weight="600" stroke="${EDGE}" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">${texts}</g></svg>`;
+  const taken=[],nums=[],drawnNums=[],fill=(o,a,b,side,r)=>{for(let rr=a;rr<=b;rr+=12)taken.push([...at2(o.from,rr,side),r*size])};
+  flagPass++;
+  for(const o of [...shown].sort((a,b)=>b.kind-a.kind)){
+    const body=o.kind===0?waveFlag(o.L,o.T,`rgb(${colour(o.T).map(Math.round)})`,o.lead):o.kind===1?chopFlag(o.L,'var(--mark)'):barbFlag(o.L,o.kt,s.lat<0);
+    putFlag(o.key,'g',flagArt,{transform:`translate(210 210) scale(${size.toFixed(3)}) rotate(${(o.from+north).toFixed(2)}) translate(${o.side.toFixed(2)} 0)`,opacity:(o.a*(o.kind?1:.9+.1*o.lead)).toFixed(2)},body)}
+  /* Each reading runs along its own arrow. It turns over near the vertical so it's never upside down, and not back again until well past it */
+  for(const o of shown){const t=o.kind===2?`${o.kt.toFixed(0)}kt`:`${o.H.toFixed(1)}m ${o.T.toFixed(0)}s`,wide=t.length*5.3/size,q=(o.from+north+720)%360,lean=Math.sin(q*RAD);
+    if(o.right==null||Math.abs(lean)>.14)o.right=lean>0;
+    const up=o.right?-1:1;let off=o.kind===2?(s.lat<0?-10:10):o.side+up*(o.kind?12:10);const mid=o.kind===2?INNER+Math.max(o.L/2,wide/2):OUTER+Math.max(o.L/2,wide/2+4);
+    if(o.kind===2&&[-.5,0,.5].some(k=>{const v=at2(o.from,mid+k*wide,off);return v[0]>212&&v[0]<224+s.name.length*8.5&&Math.abs(v[1]-210)<17}))off*=-1.9; /* clear of the spot's own name */
+    const c=at2(o.from,mid,off);
+    if(o.on){fill(o,mid-wide/2,mid+wide/2,off,7);if(o.kind===2)fill(o,INNER,INNER+o.L,0,7);else fill(o,OUTER,OUTER+o.L,o.side,6)}
+    putFlag('t'+o.key,'text',flagText,{transform:`translate(${c[0].toFixed(1)} ${c[1].toFixed(1)}) rotate(${(q+(o.right?-90:90)).toFixed(2)})`,y:3.5,opacity:o.a.toFixed(2)},t)}
+  /* The angle from each swell to the next one round. The widest gaps choose their places first */
+  const big=waves.filter(o=>!o.kind),round=big.map(o=>({o,turn:wrap(o.from-big[0].from),seen:wrap(o.from-big[0].from)+Math.atan(o.side/OUTER)/RAD})).sort((a,b)=>a.turn-b.turn);
+  const gaps=round.slice(1).map((B,i)=>({A:round[i],B,gap:Math.round(B.turn-round[i].turn)})).filter(g=>g.gap>=3&&g.gap<=180).sort((a,b)=>b.gap-a.gap);
+  for(const {A,B,gap} of gaps){
+    const span=B.seen-A.seen,rr=OUTER-7,z=big[0].from,ends=Math.min(1.8,Math.abs(span)/4)*Math.sign(span),a=at2(z+A.seen+ends,rr,0),b=at2(z+B.seen-ends,rr,0),key='gap'+A.o.key+B.o.key,fade=Math.min(A.o.a,B.o.a).toFixed(2);
+    const spots=[[12,0],[12,9],[12,-9],[25,0],[25,12],[25,-12],[38,0],[12,18],[12,-18]].map(([d,turn])=>at2(z+(A.seen+B.seen)/2+turn,rr-d,0)),path=`M${a.map(v=>v.toFixed(1))}A${rr*size} ${rr*size} 0 0 ${span>0?1:0} ${b.map(v=>v.toFixed(1))}`;
+    putFlag(key,'g',flagArt,{opacity:fade},`<path d="${path}" fill="none" stroke="${EDGE}" stroke-width="3"/><path d="${path}" fill="none" stroke="#fff" stroke-width="1.3"/>`);
+    /* The number takes the clearest place nearby and stays there while it can. It never sits on another one */
+    const room=v=>nums.some(u=>Math.abs(u[0]-v[0])<25&&Math.abs(u[1]-v[1])<13)?-9:Math.min(99,...taken.map(u=>Math.hypot(u[0]-v[0],u[1]-v[1])-u[2])),was=gapAt[key];
+    let n=was&&room(spots[was.n])>6?was.n:spots.findIndex(v=>room(v)>9);if(n<0)n=spots.reduce((m,v,k)=>room(v)>room(spots[m])?k:m,0);if(room(spots[n])<3){delete gapAt[key];continue}
+    const m=spots[n],g=gapAt[key]=was||{x:m[0],y:m[1]};g.n=n;g.x+=(m[0]-g.x)*k;g.y+=(m[1]-g.y)*k;nums.push(m);if(drawnNums.some(u=>Math.abs(u[0]-g.x)<25&&Math.abs(u[1]-g.y)<13))continue;drawnNums.push([g.x,g.y]);
+    putFlag('t'+key,'text',flagText,{x:g.x.toFixed(1),y:(g.y+3.1).toFixed(1),'font-size':8.9,opacity:fade},gap+'°')}
+  for(const [key,n] of flagNodes)if(n.pass!==flagPass){n.el.remove();flagNodes.delete(key)}
 }
 function frame(ms){
-  if(last){const g=Math.min(100,ms-last);pace+=(g-pace)*.04;ease+=((pace>26?.4:pace>19?.7:1)-ease)*.01} /* a slower phone gets fewer streaks */
+  if(skip(ms)){requestAnimationFrame(frame);return}
+  if(last&&!resting(ms)){const g=Math.min(100,ms-last);easeOff(ms-last,ms);pace+=(g-pace)*.04;ease+=((pace>26?.4:pace>19?.7:1)-ease)*.01} /* a slower phone gets fewer streaks */
   const dt=Math.min(.05,(ms-last)/1000||0);last=ms;
   if(st.play){let n=st.t+dt*RATE();if(n>=FULL){n=nowH;slide(nowH-6)}if(n>win+SPAN*.6)slide(n-SPAN*.6);const k=frameAt(n);if(cur[k]&&cur[k+1])st.t=n;if(++tick%4===0)readout()}
   if(tick2++%20===0)pump();
